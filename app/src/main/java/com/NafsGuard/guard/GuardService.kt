@@ -357,7 +357,29 @@ class GuardService : AccessibilityService() {
         }
     }
     private var lastVpnTry = 0L
+    private var bankPaused = false
+    // ব্যাংক অ্যাপ সামনে এলে VPN সাময়িক বন্ধ; অন্য কিছু সামনে এলে আবার চালু
+    private fun bankCheck(pkg: String) {
+        if (pkg == "android") return
+        if (Finance.isFinance(pkg)) {
+            if (!bankPaused) {
+                bankPaused = true
+                Finance.paused = true
+                if (DnsVpnService.active) { try { DnsVpnService.stop(this) } catch (e: Exception) {} }
+            }
+            return
+        }
+        if (!bankPaused) return
+        val p = pkg.lowercase()
+        if (p.contains("systemui") || p.contains("inputmethod") || p.contains("keyboard")) return
+        bankPaused = false
+        Finance.paused = false
+        if (Prefs.loggedIn(this) && (Prefs.safe(this) || Prefs.linkBlock(this)) && VpnService.prepare(this) == null) {
+            try { DnsVpnService.start(this) } catch (e: Exception) {}
+        }
+    }
     private fun vpnWatch() {
+        if (Finance.paused) return
         if (!Prefs.loggedIn(this) || !(Prefs.safe(this) || Prefs.linkBlock(this)) || DnsVpnService.active) return
         val now = System.currentTimeMillis()
         if (now - lastVpnTry < 5000) return
@@ -615,6 +637,7 @@ class GuardService : AccessibilityService() {
                 if (System.currentTimeMillis() - awaitSince > 500) awaitTouch = false
         }
         if (e.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            try { bankCheck(pkg) } catch (x: Throwable) {}
             val cls = e.className?.toString() ?: ""
             if (cls.isNotEmpty() && !cls.startsWith("android")) {
                 lastWinPkg = pkg
@@ -1226,6 +1249,7 @@ class GuardService : AccessibilityService() {
         val root = rootInActiveWindow
         if (root == null) { Diag.rootNull++; return }
         val pkg = root.packageName?.toString() ?: return
+        try { bankCheck(pkg) } catch (x: Throwable) {}
         if (pkg != packageName) { Diag.pkg = pkg; Diag.watched = shouldScan(pkg) }
         if (pkg != packageName && Prefs.linkBlock(this)) {
             try { root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.let { checkInput(it, pkg) } } catch (e: Throwable) {}
