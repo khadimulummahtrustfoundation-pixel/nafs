@@ -82,7 +82,7 @@ class DnsVpnService : VpnService() {
     }
 
     private fun startVpn() {
-        if (running) return
+        if (running || Finance.paused) return
         try {
             val b = Builder()
                 .setSession("NafsGuard Safe Search")
@@ -95,6 +95,10 @@ class DnsVpnService : VpnService() {
             if (Build.VERSION.SDK_INT >= 29) b.setMetered(false)
             // নির্দিষ্ট করে বলা: আন্ডারলাইং নেটওয়ার্ক = সক্রিয় নেটওয়ার্ক (WiFi/মোবাইল বদলালে নিজে থেকে মেনে চলে)
             if (Build.VERSION.SDK_INT >= 22) b.setUnderlyingNetworks(null)
+            // bKash/Nagad/ব্যাংক অ্যাপ VPN-এর বাইরে থাকবে (VPN দেখলে এগুলো খোলে না)
+            for (pk in Finance.installed(this)) {
+                try { b.addDisallowedApplication(pk) } catch (e: Exception) {}
+            }
             val pfd = b.establish() ?: return
             tun = pfd
             running = true
