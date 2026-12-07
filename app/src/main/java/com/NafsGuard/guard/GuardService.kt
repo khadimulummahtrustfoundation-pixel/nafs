@@ -29,6 +29,8 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.Toast
+import android.media.AudioAttributes
+import android.media.MediaPlayer
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
@@ -1364,12 +1366,37 @@ class GuardService : AccessibilityService() {
         try {
             wm.addView(root, lp)
             overlay = root
+            playWarnAudio()
         } catch (e: Exception) {
             toast("🚫 নিষিদ্ধ শব্দ, আল্লাহকে ভয় করুন")
             performGlobalAction(GLOBAL_ACTION_HOME)
         }
     }
+    private var warnPlayer: MediaPlayer? = null
+    // বাজে কিছু ধরা পড়লে ওয়ার্নিং স্ক্রিনের সাথে অডিও বাজবে; স্ক্রিন বন্ধ হলে অডিও থামবে
+    private fun playWarnAudio() {
+        stopWarnAudio()
+        try {
+            val mp = MediaPlayer.create(this, R.raw.warn_audio) ?: return
+            mp.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .build()
+            )
+            mp.setOnCompletionListener { stopWarnAudio() }
+            mp.start()
+            warnPlayer = mp
+        } catch (e: Exception) {}
+    }
+    private fun stopWarnAudio() {
+        val mp = warnPlayer ?: return
+        warnPlayer = null
+        try { if (mp.isPlaying) mp.stop() } catch (e: Exception) {}
+        try { mp.release() } catch (e: Exception) {}
+    }
     private fun removeOverlay() {
+        stopWarnAudio()
         val v = overlay ?: return
         overlay = null
         try { (getSystemService(Context.WINDOW_SERVICE) as WindowManager).removeView(v) } catch (e: Exception) {}
