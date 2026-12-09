@@ -15,6 +15,10 @@ import java.net.Socket
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.ConcurrentLinkedQueue
+import javax.net.ssl.SSLParameters
+import javax.net.ssl.SSLSocket
+import javax.net.ssl.SSLSocketFactory
 
 /**
  * সেইফ সার্চ: লোকাল VPN দিয়ে DNS রিকোয়েস্ট ধরে ফ্যামিলি-ফিল্টার DNS-এ পাঠায়।
@@ -49,6 +53,13 @@ class DnsVpnService : VpnService() {
             "2606:4700:4700::1113", "2606:4700:4700::1003" // Cloudflare Family (IPv6)
         )
 
+        // Kahf Guard (high) — Private DNS (DoT) হোস্টনেম। সেইফ সার্চ চালু থাকলে সবার আগে এটায় যায়,
+        // ফেল করলে নিচের FAMILY লিস্টে ফলব্যাক (ফিল্টার বন্ধ হয় না)।
+        private const val KAHF_HOST = "high.kahfguard.com"
+        private const val KAHF_PORT = 853
+        private const val DOT_IDLE_MS = 20_000L
+        private val BOOTSTRAP = listOf("1.1.1.1", "8.8.8.8", "9.9.9.9")
+
         private const val TRY_TIMEOUT_MS = 1500
         private const val TOTAL_BUDGET_MS = 4500L
         private const val MAX_UDP_REPLY = 1400   // টান ইন্টারফেসের MTU-র মধ্যে থাকতে হবে
@@ -72,6 +83,13 @@ class DnsVpnService : VpnService() {
     // সর্বশেষ যে সার্ভার থেকে উত্তর পাওয়া গেছে, সেটা আগে চেষ্টা হবে (বারবার টাইমআউট এড়াতে)
     @Volatile private var goodSafe = 0
     @Volatile private var goodPlain = 0
+
+    // ---------- Kahf DoT ----------
+    private class DotConn(val sock: SSLSocket, var lastUsed: Long)
+    private val dotIdle = ConcurrentLinkedQueue<DotConn>()
+    @Volatile private var kahfIps: List<InetAddress> = emptyList()
+    @Volatile private var kahfIpsAt = 0L
+    @Volatile private var kahfDownUntil = 0L   // একটানা ফেল করলে কিছুক্ষণ বাদ দিয়ে সরাসরি ফলব্যাকে যাই
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == "STOP") {
@@ -112,6 +130,7 @@ class DnsVpnService : VpnService() {
     private fun shutdown() {
         running = false
         active = false
+        while (true) { val c = dotIdle.poll() ?: break; try { c.sock.close() } catch (e: Exception) {} }
         try { tun?.close() } catch (e: Exception) {}
         tun = null
     }
@@ -300,8 +319,144 @@ class DnsVpnService : VpnService() {
         }
     }
 
+    // ---------- Kahf Guard: DNS-over-TLS ----------
+    // VPN-এর DNS হলো 10.111.222.2, তাই হোস্টনেম রিজল্ভ করতে সিস্টেম রিজলভার ডাকলে নিজের VPN-এই লুপ হবে।
+    // এজন্য বুটস্ট্র্যাপ DNS (1.1.1.1…)-এ protect() করা সকেটে সরাসরি A রেকর্ড চাই।
+    private fun buildAQuery(name: String): ByteArray {
+        val o = java.io.ByteArrayOutputStream()
+        val id = (System.nanoTime() and 0xFFFF).toInt()
+        o.write(id shr 8); o.write(id and 0xFF)
+        o.write(0x01); o.write(0x00)             // RD
+        o.write(0); o.write(1); o.write(0); o.write(0); o.write(0); o.write(0); o.write(0); o.write(0)
+        for (label in name.split('.')) { o.write(label.length); o.write(label.toByteArray()) }
+        o.write(0); o.write(0); o.write(1); o.write(0); o.write(1)   // QTYPE=A, QCLASS=IN
+        return o.toByteArray()
+    }
+
+    private fun parseA(r: ByteArray): List<InetAddress> {
+        val out = ArrayList<InetAddress>()
+        try {
+            if (r.size < 12 || (r[3].toInt() and 0x0F) != 0) return out
+            val an = u16(r, 6)
+            var i = 12
+            val qd = u16(r, 4)
+            repeat(qd) {
+                while (i < r.size && r[i].toInt() != 0) {
+                    if ((r[i].toInt() and 0xC0) == 0xC0) { i += 1; break }
+                    i += (r[i].toInt() and 0xFF) + 1
+                }
+                i += 1 + 4
+            }
+            repeat(an) {
+                if (i >= r.size) return out
+                if ((r[i].toInt() and 0xC0) == 0xC0) i += 2
+                else { while (i < r.size && r[i].toInt() != 0) i += (r[i].toInt() and 0xFF) + 1; i += 1 }
+                if (i + 10 > r.size) return out
+                val type = u16(r, i); val rdlen = u16(r, i + 8)
+                i += 10
+                if (type == 1 && rdlen == 4 && i + 4 <= r.size)
+                    out.add(InetAddress.getByAddress(r.copyOfRange(i, i + 4)))
+                i += rdlen
+            }
+        } catch (e: Exception) {}
+        return out
+    }
+
+    private fun kahfAddrs(): List<InetAddress> {
+        val now = System.currentTimeMillis()
+        val cur = kahfIps
+        if (cur.isNotEmpty() && now - kahfIpsAt < 10 * 60_000L) return cur
+        val q = buildAQuery(KAHF_HOST)
+        for (b in BOOTSTRAP) {
+            try {
+                val r = queryUdp(q, b) ?: continue
+                val ips = parseA(r)
+                if (ips.isNotEmpty()) { kahfIps = ips; kahfIpsAt = now; return ips }
+            } catch (e: Exception) {}
+        }
+        return cur   // নতুন না পেলে পুরোনোটাই (খালিও হতে পারে)
+    }
+
+    private fun dotConnect(): DotConn? {
+        val ips = kahfAddrs()
+        for (ip in ips) {
+            val raw = Socket()
+            try {
+                raw.tcpNoDelay = true
+                if (!protect(raw)) { raw.close(); continue }
+                raw.connect(InetSocketAddress(ip, KAHF_PORT), TRY_TIMEOUT_MS)
+                raw.soTimeout = TRY_TIMEOUT_MS
+                // SNI = high.kahfguard.com (এতেই "high" প্রোফাইল বাছা হয়) + সার্টিফিকেটের হোস্টনেম যাচাই
+                val ssl = (SSLSocketFactory.getDefault() as SSLSocketFactory)
+                    .createSocket(raw, KAHF_HOST, KAHF_PORT, true) as SSLSocket
+                val sp: SSLParameters = ssl.sslParameters
+                sp.endpointIdentificationAlgorithm = "HTTPS"
+                ssl.sslParameters = sp
+                ssl.soTimeout = TRY_TIMEOUT_MS
+                ssl.startHandshake()
+                return DotConn(ssl, System.currentTimeMillis())
+            } catch (e: Exception) {
+                try { raw.close() } catch (x: Exception) {}
+                // এই IP হলো না — পরেরটা
+            }
+        }
+        return null
+    }
+
+    private fun dotExchange(c: DotConn, q: ByteArray): ByteArray? {
+        val os = c.sock.outputStream
+        val ins = c.sock.inputStream
+        // একটাই write — আলাদা write করলে দুটো TLS রেকর্ড হয়ে ধীর হয়
+        val msg = ByteArray(2 + q.size)
+        msg[0] = (q.size shr 8).toByte(); msg[1] = q.size.toByte()
+        System.arraycopy(q, 0, msg, 2, q.size)
+        os.write(msg); os.flush()
+        val h = ByteArray(2)
+        var got = 0
+        while (got < 2) { val r = ins.read(h, got, 2 - got); if (r < 0) return null; got += r }
+        val len = ((h[0].toInt() and 0xFF) shl 8) or (h[1].toInt() and 0xFF)
+        if (len < 12) return null
+        val rb = ByteArray(len)
+        got = 0
+        while (got < len) { val r = ins.read(rb, got, len - got); if (r < 0) return null; got += r }
+        if (rb[0] != q[0] || rb[1] != q[1]) return null
+        return rb
+    }
+
+    private fun queryKahf(q: ByteArray): ByteArray? {
+        if (System.currentTimeMillis() < kahfDownUntil) return null
+        // ১) আগের খোলা কানেকশন পুনরায় ব্যবহার (হ্যান্ডশেক বাঁচে → দ্রুত)
+        while (true) {
+            val c = dotIdle.poll() ?: break
+            if (System.currentTimeMillis() - c.lastUsed > DOT_IDLE_MS) { try { c.sock.close() } catch (e: Exception) {}; continue }
+            try {
+                val r = dotExchange(c, q)
+                if (r != null) { c.lastUsed = System.currentTimeMillis(); dotIdle.offer(c); kahfDownUntil = 0; return r }
+            } catch (e: Exception) {}
+            try { c.sock.close() } catch (e: Exception) {}
+        }
+        // ২) নতুন কানেকশন
+        val c = dotConnect()
+        if (c == null) { kahfDownUntil = System.currentTimeMillis() + 30_000L; return null }
+        return try {
+            val r = dotExchange(c, q)
+            if (r != null) { c.lastUsed = System.currentTimeMillis(); dotIdle.offer(c); kahfDownUntil = 0; r }
+            else { try { c.sock.close() } catch (e: Exception) {}; null }
+        } catch (e: Exception) {
+            try { c.sock.close() } catch (x: Exception) {}
+            null
+        }
+    }
+
     private fun upstream(query: ByteArray): ByteArray? {
         val safe = Prefs.safe(this)
+        if (safe) {
+            // সবার আগে Kahf Guard (high)। ফেল/বড় উত্তর হলে নিচের ফ্যামিলি DNS লিস্টে যাবে।
+            try {
+                val k = queryKahf(query)
+                if (k != null && k.size <= MAX_UDP_REPLY) return k
+            } catch (e: Exception) {}
+        }
         val list = if (safe) FAMILY else PLAIN
         val start = if (safe) goodSafe else goodPlain
         val deadline = System.currentTimeMillis() + TOTAL_BUDGET_MS
