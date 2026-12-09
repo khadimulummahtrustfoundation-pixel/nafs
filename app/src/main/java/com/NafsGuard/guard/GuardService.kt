@@ -1276,7 +1276,82 @@ class GuardService : AccessibilityService() {
         linkOnScreen = Prefs.linkBlock(this) && LinkBlock.hasBlockedLink(sb.toString())
         val bad = Guard.badCount(this, sb.toString())
         Diag.textNodes = cnt[0]; Diag.textChars = sb.length; Diag.textBad = bad; Diag.textAt = System.currentTimeMillis()
+        if (pkg in fbPkgs && bad >= 1) {
+            // ফেসবুক ফিডে বাজে লেখা থাকলে ওয়ার্নিং স্ক্রিন না দেখিয়ে পোস্টটা নিজে থেকে লুকানো
+            val hid = try { hideBadFbPost(root) } catch (e: Throwable) { false }
+            if (hid) return
+        }
         if (bad >= 2) showWarning(pkg)
+    }
+    private var lastHideAt = 0L
+    private fun isHideLabel(n: AccessibilityNodeInfo): Boolean {
+        val t = ((n.contentDescription?.toString() ?: "") + " " + (n.text?.toString() ?: "")).trim().lowercase()
+        if (t.isEmpty() || t.length > 24) return false
+        return t.contains("hide") || t.contains("লুকান") || t.contains("লুকিয়ে") || t.contains("সরান")
+    }
+    private fun findHideButtons(n: AccessibilityNodeInfo?, out: MutableList<AccessibilityNodeInfo>, depth: Int, cnt: IntArray) {
+        if (n == null || depth > 30 || cnt[0] > 600) return
+        cnt[0]++
+        if (n.isVisibleToUser && isHideLabel(n)) out.add(n)
+        for (i in 0 until n.childCount) findHideButtons(n.getChild(i), out, depth + 1, cnt)
+    }
+    private fun findBadNodes(n: AccessibilityNodeInfo?, out: MutableList<AccessibilityNodeInfo>, depth: Int, cnt: IntArray) {
+        if (n == null || depth > 40 || cnt[0] > 700) return
+        cnt[0]++
+        if (n.isVisibleToUser && !n.isPassword && !n.isEditable) {
+            val t = (n.text?.toString() ?: "") + " " + (n.contentDescription?.toString() ?: "")
+            if (t.isNotBlank() && Guard.isBad(this, t)) out.add(n)
+        }
+        for (i in 0 until n.childCount) findBadNodes(n.getChild(i), out, depth + 1, cnt)
+    }
+    private fun clickNode(n: AccessibilityNodeInfo): Boolean {
+        var x: AccessibilityNodeInfo? = n
+        var up = 0
+        while (x != null && up < 5) {
+            if (x.isClickable && x.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
+            x = x.parent
+            up++
+        }
+        return false
+    }
+    // বাজে লেখাওয়ালা পোস্টের নিজের ❌ (Hide post) বাটন খুঁজে চাপ দেয়। পেলে true।
+    private fun hideBadFbPost(root: AccessibilityNodeInfo): Boolean {
+        val now = System.currentTimeMillis()
+        if (now - lastHideAt < 1500) return false
+        val bads = ArrayList<AccessibilityNodeInfo>()
+        findBadNodes(root, bads, 0, intArrayOf(0))
+        if (bads.isEmpty()) return false
+        val r = android.graphics.Rect()
+        for (bn in bads) {
+            val br = android.graphics.Rect()
+            bn.getBoundsInScreen(br)
+            var anc: AccessibilityNodeInfo? = bn.parent
+            var level = 0
+            while (anc != null && level < 12) {
+                val btns = ArrayList<AccessibilityNodeInfo>()
+                findHideButtons(anc, btns, 0, intArrayOf(0))
+                if (btns.isNotEmpty()) {
+                    // এই লেখার ঠিক ওপরের (বা একই লাইনের) সবচেয়ে কাছের বাটন বেছে নেওয়া
+                    var best: AccessibilityNodeInfo? = null
+                    var bestTop = Int.MIN_VALUE
+                    for (b in btns) {
+                        b.getBoundsInScreen(r)
+                        if (r.top <= br.centerY() && r.top > bestTop) { bestTop = r.top; best = b }
+                    }
+                    if (best != null) {
+                        lastHideAt = now
+                        if (clickNode(best)) {
+                            Diag.lastBlock = "fb hide post"; Diag.lastBlockAt = now
+                            return true
+                        }
+                    }
+                    break
+                }
+                anc = anc.parent
+                level++
+            }
+        }
+        return false
     }
     private fun blurBitmap(src: Bitmap): Bitmap {
         val sw = maxOf(1, src.width / 28)
