@@ -22,6 +22,7 @@ object Diag {
     @Volatile var liteVideoAt = 0L
     @Volatile var liteOcr = "-"        // Lite স্ক্রিনের ওপরের অংশে পড়া লেখা
     @Volatile var liteOcrAt = 0L
+    @Volatile var imgInfo = "-"        // ছবি ব্লারের অবস্থা (কয়টা ছবি ধরা পড়ল)
     @Volatile var chatMode = "-"       // মেসেজিং অ্যাপে ইনবক্স না খোলা চ্যাট
     @Volatile var hideNote = ""        // ফেসবুক পোস্ট লুকানো কেন হয়নি তার কারণ/আশেপাশের বাটন
     @Volatile var hideNoteAt = 0L
