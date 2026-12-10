@@ -44,6 +44,8 @@ android {
 dependencies {
     // Facebook Lite-এর স্ক্রিনে লেখা পড়ার জন্য (ফোনেই চলে, ইন্টারনেট লাগে না)
     implementation("com.google.mlkit:text-recognition:16.0.0")
+    implementation("com.google.mlkit:face-detection:16.1.7")
+    implementation("com.google.mlkit:image-labeling:17.0.9")
 
     // অ্যাডমিনের Push Command (FCM)
     implementation(platform("com.google.firebase:firebase-bom:33.5.1"))
