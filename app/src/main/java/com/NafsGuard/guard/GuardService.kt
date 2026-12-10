@@ -633,6 +633,9 @@ class GuardService : AccessibilityService() {
     override fun onAccessibilityEvent(e: AccessibilityEvent) {
         if (!Prefs.loggedIn(this)) return
         val pkg = e.packageName?.toString() ?: return
+        if (e.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED && pkg != packageName) {
+            try { if (isSearchClick(e.source)) searchGraceUntil = System.currentTimeMillis() + 10000 } catch (x: Throwable) {}
+        }
         when (e.eventType) {
             AccessibilityEvent.TYPE_TOUCH_INTERACTION_START, AccessibilityEvent.TYPE_TOUCH_INTERACTION_END,
             AccessibilityEvent.TYPE_VIEW_SCROLLED, AccessibilityEvent.TYPE_VIEW_CLICKED ->
@@ -754,6 +757,47 @@ class GuardService : AccessibilityService() {
                 }
             }
         }
+    }
+    // ---------- সার্চ আইকন/সার্চ স্ক্রিনে কোনো ব্লক/ব্যাক নয় ----------
+    @Volatile private var searchGraceUntil = 0L
+    private var searchScrAt = 0L
+    private var searchScrVal = false
+    private fun hasSearchWord(t: String) = t.length <= 40 && (t.contains("search") || t.contains("সার্চ") || t.contains("খুঁজ") || t.contains("অনুসন্ধান"))
+    // ক্লিক হওয়া ভিউ (বা তার ওপরের ৪ ধাপের কোনোটা) সার্চ বাটন কি না
+    private fun isSearchClick(src: AccessibilityNodeInfo?): Boolean {
+        var n = src
+        var i = 0
+        while (n != null && i < 5) {
+            val t = ((n.contentDescription?.toString() ?: "") + " " + (n.text?.toString() ?: "") + " " + (n.viewIdResourceName ?: "")).lowercase().trim()
+            if (hasSearchWord(t)) return true
+            n = n.parent; i++
+        }
+        return false
+    }
+    // স্ক্রিনে সার্চ বক্স (লেখার ঘর, নামে/হিন্টে search) থাকলে সেটা সার্চ স্ক্রিন
+    private fun onSearchScreen(): Boolean {
+        val now = System.currentTimeMillis()
+        if (now < searchGraceUntil) return true
+        if (now - searchScrAt < 500) return searchScrVal
+        searchScrAt = now
+        searchScrVal = false
+        try {
+            val root = rootInActiveWindow ?: return false
+            val cnt = intArrayOf(0)
+            fun walk(n: AccessibilityNodeInfo?, d: Int) {
+                if (n == null || searchScrVal || cnt[0] > 500 || d > 35) return
+                cnt[0]++
+                if (n.isVisibleToUser && n.isEditable && !n.isPassword) {
+                    var hint = ""
+                    if (Build.VERSION.SDK_INT >= 26) hint = n.hintText?.toString() ?: ""
+                    val t = (hint + " " + (n.contentDescription?.toString() ?: "") + " " + (n.viewIdResourceName ?: "") + " " + (n.text?.toString() ?: "")).lowercase()
+                    if (t.contains("search") || t.contains("সার্চ") || t.contains("খুঁজ")) { searchScrVal = true; return }
+                }
+                for (i in 0 until n.childCount) walk(n.getChild(i), d + 1)
+            }
+            walk(root, 0)
+        } catch (e: Throwable) {}
+        return searchScrVal
     }
     // ---------- NafsGuard-এর নিজের সাপোর্ট চ্যাট (Messenger/Facebook-এ "Nafs Guard" পেজ) ----------
     // এই চ্যাটে বাজে শব্দ থাকলেও ব্লক হবে না, আর লেখার সময় বাজে শব্দ কাটাও হবে না
@@ -1120,6 +1164,7 @@ class GuardService : AccessibilityService() {
     }
 
     private fun blockReels(now: Long) {
+        if (onSearchScreen()) { Diag.lastBlock = "reels-skip: search"; Diag.lastBlockAt = now; return }
         if (now - lastReelBlock < 900) return
         lastReelBlock = now
         awaitTouch = true; awaitSince = now
@@ -1136,6 +1181,7 @@ class GuardService : AccessibilityService() {
         }
     }
     private fun checkReels(root: AccessibilityNodeInfo, pkg: String): Boolean {
+        if ((pkg in fbPkgs || pkg in igPkgs) && onSearchScreen()) return false
         if (!reelEnabled(pkg)) return false
         val now = System.currentTimeMillis()
         if (now - lastReelScan < 150) return false
@@ -1312,25 +1358,9 @@ class GuardService : AccessibilityService() {
         Diag.chatMode = when (cm) { CHAT_INBOX -> "ইনবক্স (স্ক্যান বন্ধ)"; CHAT_OPEN -> "চ্যাট খোলা"; else -> "-" }
         if (cm == CHAT_INBOX) { Diag.textBad = 0; Diag.textAt = System.currentTimeMillis(); return }
         if (cm == CHAT_OPEN) { scanChatFrame(root, pkg); return }
-        if (pkg in fbPkgs && menuHideUntil > 0L) {
-            if (clickMenuHide(root)) return
-            if (System.currentTimeMillis() > menuHideUntil) menuHideUntil = 0L
-        }
         val bad = Guard.badCount(this, sb.toString())
         Diag.textNodes = cnt[0]; Diag.textChars = sb.length; Diag.textBad = bad; Diag.textAt = System.currentTimeMillis()
-        if (pkg in fbPkgs && bad >= 1) {
-            // ফেসবুক ফিডে বাজে লেখা থাকলে ওয়ার্নিং স্ক্রিন না দেখিয়ে পোস্টটা নিজে থেকে লুকানো
-            val hid = try { hideBadFbPost(root) } catch (e: Throwable) { false }
-            // পরীক্ষার সুবিধা: হাইড হলো কি না সরাসরি টোস্টে দেখানো (৪ সেকেন্ডে একবার), যাতে স্ক্রিনশট নেওয়া যায়
-            val tn = System.currentTimeMillis()
-            if (tn - lastHideToast > 4000) {
-                lastHideToast = tn
-                toast(if (hid) "NafsGuard: বাজে শব্দ $bad টি, হাইড চাপা হলো"
-                      else "NafsGuard: বাজে শব্দ $bad টি, হাইড হয়নি — " + Diag.hideNote.take(150))
-            }
-            if (hid) return
-        }
-        if (bad >= 2) showWarning(pkg)
+        if (bad >= 2 && !((pkg in fbPkgs || pkg in igPkgs) && onSearchScreen())) showWarning(pkg)
     }
     // ---------- ইনবক্স বনাম খোলা চ্যাট ----------
     private val CHAT_NONE = 0
@@ -1351,8 +1381,7 @@ class GuardService : AccessibilityService() {
      */
     private fun chatMode(root: AccessibilityNodeInfo, pkg: String): Int {
         val dedicated = pkg in chatApps
-        // Facebook/Facebook Lite-এ ইনবক্স নেই (Messenger আলাদা অ্যাপ), তাই এই নিয়ম শুধু Instagram-এ
-        val mixed = pkg in igPkgs
+        val mixed = pkg in igPkgs || pkg in fbPkgs
         if (!dedicated && !mixed) return CHAT_NONE
         val h = resources.displayMetrics.heightPixels
         var composer = false
@@ -1379,7 +1408,16 @@ class GuardService : AccessibilityService() {
                         if (!isSearch && !isComment && (dedicated || isMsg)) { composer = true; return }
                     }
                 }
-                if (mixed && inboxIds.any { id.contains(it) }) inboxHint = true
+                if (mixed && pkg in igPkgs && inboxIds.any { id.contains(it) }) inboxHint = true
+                if (mixed && pkg in fbPkgs) {
+                    // Facebook/Lite: ওপরের বারের Messenger/Chats ট্যাব সিলেক্ট থাকলে সেটা ইনবক্স
+                    n.getBoundsInScreen(r)
+                    if (r.top < h * 30 / 100 && isSelectedNode(n)) {
+                        val lb = ((n.contentDescription?.toString() ?: "") + " " + (n.text?.toString() ?: "")).lowercase().trim()
+                        if (lb.length <= 40 && (lb.startsWith("messenger") || lb.startsWith("messages") || lb.startsWith("chats") ||
+                                lb.startsWith("চ্যাট") || lb.startsWith("মেসেজ") || lb.startsWith("মেসেঞ্জার"))) inboxHint = true
+                    }
+                }
             }
             for (i in 0 until n.childCount) walk(n.getChild(i), d + 1)
         }
@@ -1413,6 +1451,7 @@ class GuardService : AccessibilityService() {
         Diag.textBad = bad; Diag.textChars = sb.length; Diag.textAt = System.currentTimeMillis()
         if (bad < 1) return
         val now = System.currentTimeMillis()
+        if (onSearchScreen()) return
         if (now - lastChatBackAt < 1000) return
         lastChatBackAt = now
         Diag.lastBlock = pkg.substringAfterLast('.') + " chat-back"; Diag.lastBlockAt = now
