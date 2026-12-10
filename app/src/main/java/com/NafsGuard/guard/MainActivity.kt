@@ -462,6 +462,7 @@ class MainActivity : Activity() {
             "Reels পাহারা: ${if (Diag.reelPkg.isEmpty()) "-" else Diag.reelPkg}, সংকেত: ${Diag.reelHit} (${ago(Diag.reelAt)})",
             "সর্বশেষ ব্লক: ${Diag.lastBlock} (${ago(Diag.lastBlockAt)})",
             "ইনবক্স/চ্যাট: ${Diag.chatMode}",
+            "ছবি ব্লার: ${Diag.imgInfo}",
             "পোস্ট লুকানো: ${if (Diag.hideNote.isEmpty()) "-" else Diag.hideNote}",
             "Lite ভিডিও: ${Diag.liteVideo} (${ago(Diag.liteVideoAt)})",
             "Lite লেখা: ${Diag.liteOcr} (${ago(Diag.liteOcrAt)}) ${Diag.liteErr}",
