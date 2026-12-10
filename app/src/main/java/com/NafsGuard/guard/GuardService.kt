@@ -93,6 +93,25 @@ class GuardService : AccessibilityService() {
         return !(p.contains("systemui") || p.contains("launcher") ||
             p.contains("inputmethod") || p.contains("keyboard"))
     }
+    private val imgBlur by lazy { ImageBlur(this) }
+    private val blurLoop = object : Runnable {
+        override fun run() {
+            var next = 220L
+            try {
+                if (!Prefs.imgBlurFeature(this@GuardService) || !Prefs.loggedIn(this@GuardService)) {
+                    imgBlur.clear(); next = 1500L
+                } else {
+                    val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+                    if (!pm.isInteractive) { imgBlur.clear(); next = 1500L }
+                    else {
+                        val root = rootInActiveWindow
+                        imgBlur.tick(root, root?.packageName?.toString())
+                    }
+                }
+            } catch (e: Throwable) {}
+            handler.postDelayed(this, next)
+        }
+    }
     private val scanLoop = object : Runnable {
         override fun run() {
             try { scanOnce() } catch (e: Exception) {}
@@ -493,6 +512,8 @@ class GuardService : AccessibilityService() {
         handler.postDelayed(scanLoop, 3000)
         handler.removeCallbacks(liteLoop)
         handler.postDelayed(liteLoop, 4000)
+        handler.removeCallbacks(blurLoop)
+        handler.postDelayed(blurLoop, 2500)
         handler.removeCallbacks(blkLoop)
         handler.postDelayed(blkLoop, 2000)
         try { keepAliveTick() } catch (e: Throwable) {}
@@ -503,6 +524,7 @@ class GuardService : AccessibilityService() {
                 .removePrimaryClipChangedListener(clipListener)
         } catch (e: Throwable) {}
         handler.removeCallbacksAndMessages(null)
+        try { imgBlur.clear() } catch (e: Throwable) {}
         removeOverlay()
         removeBlkOverlay()
         return super.onUnbind(intent)
