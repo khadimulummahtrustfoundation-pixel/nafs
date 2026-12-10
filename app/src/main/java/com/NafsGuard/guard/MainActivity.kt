@@ -449,6 +449,8 @@ class MainActivity : Activity() {
             "স্ক্রিন-তথ্য না পাওয়া: ${Diag.rootNull} বার",
             "Reels পাহারা: ${if (Diag.reelPkg.isEmpty()) "-" else Diag.reelPkg}, সংকেত: ${Diag.reelHit} (${ago(Diag.reelAt)})",
             "সর্বশেষ ব্লক: ${Diag.lastBlock} (${ago(Diag.lastBlockAt)})",
+            "ইনবক্স/চ্যাট: ${Diag.chatMode}",
+            "পোস্ট লুকানো: ${if (Diag.hideNote.isEmpty()) "-" else Diag.hideNote}",
             "Lite ভিডিও: ${Diag.liteVideo} (${ago(Diag.liteVideoAt)})",
             "Lite লেখা: ${Diag.liteOcr} (${ago(Diag.liteOcrAt)}) ${Diag.liteErr}",
             "স্ক্রিনের ক্লাস: ${if (Diag.reelWin.isEmpty()) "-" else Diag.reelWin}",
