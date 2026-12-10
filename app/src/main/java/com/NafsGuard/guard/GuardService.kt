@@ -755,6 +755,38 @@ class GuardService : AccessibilityService() {
             }
         }
     }
+    // ---------- NafsGuard-এর নিজের সাপোর্ট চ্যাট (Messenger/Facebook-এ "Nafs Guard" পেজ) ----------
+    // এই চ্যাটে বাজে শব্দ থাকলেও ব্লক হবে না, আর লেখার সময় বাজে শব্দ কাটাও হবে না
+    private var nafsChatAt = 0L
+    private var nafsChatVal = false
+    private val nafsNames = listOf("nafs guard", "nafsguard", "নাফস গার্ড", "নাফসগার্ড", "নাফস গার্ড")
+    private fun inNafsChat(pkg: String): Boolean {
+        if (pkg !in fbMsgPkgs) return false
+        val now = System.currentTimeMillis()
+        if (now - nafsChatAt < 700) return nafsChatVal
+        nafsChatAt = now
+        nafsChatVal = false
+        try {
+            val root = rootInActiveWindow ?: return false
+            val limit = resources.displayMetrics.heightPixels * 22 / 100
+            val cnt = intArrayOf(0)
+            val r = Rect()
+            fun walk(n: AccessibilityNodeInfo?, d: Int) {
+                if (n == null || nafsChatVal || cnt[0] > 400 || d > 30) return
+                cnt[0]++
+                if (n.isVisibleToUser && !n.isEditable) {
+                    n.getBoundsInScreen(r)
+                    if (r.top < limit) {
+                        val t = ((n.text?.toString() ?: "") + " " + (n.contentDescription?.toString() ?: "")).lowercase()
+                        if (t.length <= 60 && nafsNames.any { t.contains(it) }) { nafsChatVal = true; return }
+                    }
+                }
+                for (i in 0 until n.childCount) walk(n.getChild(i), d + 1)
+            }
+            walk(root, 0)
+        } catch (e: Throwable) {}
+        return nafsChatVal
+    }
     private fun checkInput(n: AccessibilityNodeInfo?, pkg: String) {
         n ?: return
         if (n.isPassword || !n.isEditable) return
@@ -766,7 +798,7 @@ class GuardService : AccessibilityService() {
             if (tn - lastLinkToast > 2500) { lastLinkToast = tn; toast("🚫 NafsGuard: এই লিংক লেখা/পেস্ট করা যাবে না") }
             return
         }
-        if (Guard.isBad(this, t)) {
+        if (Guard.isBad(this, t) && !inNafsChat(pkg)) {
             var clean = Guard.removeBad(this, t)
             if (Guard.isBad(this, clean)) clean = ""
             val args = Bundle()
@@ -1274,6 +1306,7 @@ class GuardService : AccessibilityService() {
         val cnt = intArrayOf(0)
         collectText(root, sb, 0, cnt)
         linkOnScreen = Prefs.linkBlock(this) && LinkBlock.hasBlockedLink(sb.toString())
+        if (inNafsChat(pkg)) { Diag.chatMode = "NafsGuard চ্যাট (ছাড়)"; Diag.textBad = 0; Diag.textAt = System.currentTimeMillis(); return }
         // মেসেজিং অ্যাপ: ইনবক্সের তালিকায় কিছুই ধরা হবে না; চ্যাট খোলা থাকলে শুধু মেসেজের ফ্রেমে বাজে শব্দ এলে ব্যাক
         val cm = try { chatMode(root, pkg) } catch (e: Throwable) { CHAT_NONE }
         Diag.chatMode = when (cm) { CHAT_INBOX -> "ইনবক্স (স্ক্যান বন্ধ)"; CHAT_OPEN -> "চ্যাট খোলা"; else -> "-" }
@@ -1288,6 +1321,13 @@ class GuardService : AccessibilityService() {
         if (pkg in fbPkgs && bad >= 1) {
             // ফেসবুক ফিডে বাজে লেখা থাকলে ওয়ার্নিং স্ক্রিন না দেখিয়ে পোস্টটা নিজে থেকে লুকানো
             val hid = try { hideBadFbPost(root) } catch (e: Throwable) { false }
+            // পরীক্ষার সুবিধা: হাইড হলো কি না সরাসরি টোস্টে দেখানো (৪ সেকেন্ডে একবার), যাতে স্ক্রিনশট নেওয়া যায়
+            val tn = System.currentTimeMillis()
+            if (tn - lastHideToast > 4000) {
+                lastHideToast = tn
+                toast(if (hid) "NafsGuard: বাজে শব্দ $bad টি, হাইড চাপা হলো"
+                      else "NafsGuard: বাজে শব্দ $bad টি, হাইড হয়নি — " + Diag.hideNote.take(150))
+            }
             if (hid) return
         }
         if (bad >= 2) showWarning(pkg)
@@ -1311,7 +1351,8 @@ class GuardService : AccessibilityService() {
      */
     private fun chatMode(root: AccessibilityNodeInfo, pkg: String): Int {
         val dedicated = pkg in chatApps
-        val mixed = pkg in igPkgs || pkg in fbPkgs
+        // Facebook/Facebook Lite-এ ইনবক্স নেই (Messenger আলাদা অ্যাপ), তাই এই নিয়ম শুধু Instagram-এ
+        val mixed = pkg in igPkgs
         if (!dedicated && !mixed) return CHAT_NONE
         val h = resources.displayMetrics.heightPixels
         var composer = false
@@ -1416,6 +1457,7 @@ class GuardService : AccessibilityService() {
     //  ২) নাম না থাকলে: পোস্টের হেডারের ডান পাশের ছোট ক্লিকযোগ্য বাটন (সবচেয়ে ডানেরটা = ❌ বা "...")
     //  ৩) "..." চাপা পড়ে মেনু খুললে মেনুর "Hide post / Hide ad / পোস্ট লুকান" আইটেমে চাপ (menuHideUntil দিয়ে)
     private var menuHideUntil = 0L
+    private var lastHideToast = 0L
     private fun isMenuHideItem(n: AccessibilityNodeInfo): Boolean {
         val t = ((n.text?.toString() ?: "") + " " + (n.contentDescription?.toString() ?: "")).trim().lowercase()
         if (t.isEmpty() || t.length > 40) return false
