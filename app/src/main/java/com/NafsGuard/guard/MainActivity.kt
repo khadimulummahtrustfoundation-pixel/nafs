@@ -427,6 +427,18 @@ class MainActivity : Activity() {
         lc.addView(Ui.note(c, if (lOn) "চালু করা সুইচ শুধু অ্যাডমিন বন্ধ করতে পারবেন।" else "চালু করলে এই তিন সাইটের লিংক ব্রাউজারে খুলবে না, ক্লিক করলে ব্লক হবে, আর কপি বা পেস্ট করা যাবে না। এটা শুধু আপনার ফোনেই চালু হবে।"))
         pages[1].addView(lc)
 
+        val bOn = Prefs.imgBlurFeature(c)
+        val bc = Ui.dcard(c)
+        bc.addView(Ui.sectionHeader(c, "image", "ছবি ব্লার"))
+        bc.addView(Ui.toggleRow(c, "image", "সব অ্যাপে মানুষের ছবি ব্লার", "মানুষের ছবির ওপর ঘোলা পর্দা থাকবে", bOn) {
+            Prefs.setImgBlurFeature(c, !bOn)
+            toast(if (!bOn) "ছবি ব্লার চালু হলো" + (if (!a11yOn()) "। গার্ড চালু না থাকলে কাজ করবে না" else "") else "ছবি ব্লার বন্ধ হলো")
+            build()
+        })
+        if (bOn && !a11y) bc.addView(Ui.note(c, "এটা কাজ করতে ওপরের \"গার্ড\" চালু থাকতে হবে।", true))
+        bc.addView(Ui.note(c, "চালু করলে সব অ্যাপের স্ক্রিনে একটা ভাসমান ⏻ (পাওয়ার) বাটন আসবে। বাটনে চাপলে ব্লার চালু/বন্ধ হবে; ধরে টেনে সরানো যাবে। Android 12+ ফোনে আসল ব্লার, পুরনো ফোনে ঘন ঘোলা পর্দা।"))
+        pages[1].addView(bc)
+
         val kc = Ui.dcard(c)
         kc.addView(Ui.sectionHeader(c, "refresh", "সবসময় চালু রাখুন"))
         kc.addView(Ui.note(c, "ফোন ব্যাকগ্রাউন্ডে অ্যাপ বন্ধ করে দিলে সুরক্ষা থেমে যায়। নিচের সেটিংগুলো একবার করে দিন।"))
