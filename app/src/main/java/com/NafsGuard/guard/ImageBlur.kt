@@ -108,8 +108,11 @@ class ImageBlur(private val svc: AccessibilityService) {
             if (n.isVisibleToUser && !n.isEditable) {
                 val cls = n.className?.toString() ?: ""
                 val desc = n.contentDescription?.toString()?.lowercase() ?: ""
-                val looksImage = cls.contains("ImageView") || desc.startsWith("may be an image") ||
-                    desc.contains("image of") || desc.startsWith("photo") || desc.startsWith("ছবি")
+                // Lite অ্যাপে ছবির নোডে নাম/ক্লাস নাও থাকতে পারে, তাই লেখাহীন বড় "পাতা" (কোনো child নেই) ভিউও ধরা হয়;
+                // মানুষ-যাচাইয়ে ফাঁকা জায়গা বাদ পড়ে যায়
+                val blankLeaf = n.childCount == 0 && desc.isEmpty() && n.text.isNullOrEmpty()
+                val looksImage = cls.contains("ImageView") || cls.contains("Image") || desc.startsWith("may be an image") ||
+                    desc.contains("image of") || desc.startsWith("photo") || desc.startsWith("ছবি") || blankLeaf
                 if (looksImage) {
                     val r = Rect()
                     n.getBoundsInScreen(r)
@@ -142,6 +145,7 @@ class ImageBlur(private val svc: AccessibilityService) {
             }
         }
         reconcile(show)
+        Diag.imgInfo = "নোড ${cnt[0]}, ছবি-মতো ${cands.size}, ঢাকা ${show.size}, যাচাই বাকি ${pending.size}, মানুষ-রায় ${verdicts.values.count { it.person }}/${verdicts.size}"
         if (pending.isNotEmpty() && !analyzing && now - lastShotAt > 700) analyze(pending)
     }
 
@@ -153,6 +157,7 @@ class ImageBlur(private val svc: AccessibilityService) {
 
     private fun reconcile(show: List<Cand>) {
         val blur = blurSupported()
+        var added = false
         val want = HashSet<String>()
         for (c in show) want.add(c.key)
         val it = covers.entries.iterator()
@@ -178,9 +183,18 @@ class ImageBlur(private val svc: AccessibilityService) {
                     lp.flags = lp.flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
                     lp.blurBehindRadius = BLUR_R
                 }
-                try { wm.addView(nv, lp); covers[c.key] = nv } catch (e: Throwable) {}
+                try { wm.addView(nv, lp); covers[c.key] = nv; added = true } catch (e: Throwable) {}
             }
         }
+        // নতুন পর্দা সবসময় ওপরে বসে, তাই বাটন তার নিচে ঢাকা পড়ত। পর্দা যোগ হলে বাটন আবার ওপরে বসানো
+        if (added) bringButtonToFront()
+    }
+
+    private fun bringButtonToFront() {
+        val b = btn ?: return
+        val lp = b.layoutParams as? WindowManager.LayoutParams ?: return
+        try { wm.removeView(b) } catch (e: Throwable) {}
+        try { wm.addView(b, lp) } catch (e: Throwable) { btn = null }
     }
 
     private fun setCoverVisible(cv: Cover, visible: Boolean) {
@@ -315,24 +329,54 @@ class ImageBlur(private val svc: AccessibilityService) {
         btn = null
     }
 
-    // ---------- ছবির পর্দা ----------
+    // ---------- ছবির পর্দা (পানির মতো: নীলচে স্বচ্ছ ঘোলা রঙ + ধীরে বয়ে যাওয়া ঢেউ) ----------
     private class Cover(c: Context, private val frosted: Boolean, private val d: Float) : View(c) {
         private val bg = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val wave = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
         private val ic = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE; color = Color.WHITE; strokeCap = Paint.Cap.ROUND; strokeWidth = 3f * d
         }
         private val rr = RectF()
+        private val path = android.graphics.Path()
+        private val clip = android.graphics.Path()
+        private var t = 0f
         override fun onDraw(cv: Canvas) {
             val w = width.toFloat(); val h = height.toFloat()
+            if (w <= 0f || h <= 0f) return
+            t += 0.055f
+            // ভিত্তি: আসল ব্লারের ওপর হালকা নীল আস্তরণ; ব্লার না থাকলে ঘন পানি-রঙা গ্রেডিয়েন্ট
             if (frosted) {
-                bg.shader = null
-                bg.color = Color.argb(70, 90, 80, 76)       // আসল ব্লারের ওপর হালকা রঙের আস্তরণ
+                bg.shader = LinearGradient(0f, 0f, 0f, h, Color.argb(95, 70, 150, 190), Color.argb(120, 30, 100, 150), Shader.TileMode.CLAMP)
             } else {
-                bg.shader = LinearGradient(0f, 0f, w, h, Color.rgb(96, 82, 76), Color.rgb(148, 128, 118), Shader.TileMode.CLAMP)
+                bg.shader = LinearGradient(0f, 0f, w * 0.4f, h, Color.rgb(64, 150, 190), Color.rgb(26, 92, 140), Shader.TileMode.CLAMP)
             }
             rr.set(0f, 0f, w, h)
-            cv.drawRoundRect(rr, 12f * d, 12f * d, bg)
+            clip.reset(); clip.addRoundRect(rr, 12f * d, 12f * d, android.graphics.Path.Direction.CW)
+            cv.save()
+            cv.clipPath(clip)
+            cv.drawRect(rr, bg)
+            // ৩ স্তরের ঢেউ, আলাদা গতি ও ফেজে
+            for (k in 0 until 3) {
+                val base = h * (0.30f + 0.22f * k)
+                val amp = (6f + 3f * k) * d
+                val len = w / (1.2f + 0.5f * k)
+                val ph = t * (1f + 0.45f * k) + k * 1.7f
+                path.reset()
+                path.moveTo(0f, h)
+                path.lineTo(0f, base)
+                var x = 0f
+                while (x <= w + 8f * d) {
+                    path.lineTo(x, base + amp * Math.sin((x / len) * 6.2832 + ph).toFloat())
+                    x += 8f * d
+                }
+                path.lineTo(w, h)
+                path.close()
+                wave.color = Color.argb(if (frosted) 38 else 46, 255, 255, 255)
+                cv.drawPath(path, wave)
+            }
+            cv.restore()
             drawPower(cv, w / 2, h / 2, minOf(w, h) * 0.07f + 8f * d, ic)
+            postInvalidateDelayed(60)
         }
     }
 
