@@ -1274,6 +1274,11 @@ class GuardService : AccessibilityService() {
         val cnt = intArrayOf(0)
         collectText(root, sb, 0, cnt)
         linkOnScreen = Prefs.linkBlock(this) && LinkBlock.hasBlockedLink(sb.toString())
+        // মেসেজিং অ্যাপ: ইনবক্সের তালিকায় কিছুই ধরা হবে না; চ্যাট খোলা থাকলে শুধু মেসেজের ফ্রেমে বাজে শব্দ এলে ব্যাক
+        val cm = try { chatMode(root, pkg) } catch (e: Throwable) { CHAT_NONE }
+        Diag.chatMode = when (cm) { CHAT_INBOX -> "ইনবক্স (স্ক্যান বন্ধ)"; CHAT_OPEN -> "চ্যাট খোলা"; else -> "-" }
+        if (cm == CHAT_INBOX) { Diag.textBad = 0; Diag.textAt = System.currentTimeMillis(); return }
+        if (cm == CHAT_OPEN) { scanChatFrame(root, pkg); return }
         val bad = Guard.badCount(this, sb.toString())
         Diag.textNodes = cnt[0]; Diag.textChars = sb.length; Diag.textBad = bad; Diag.textAt = System.currentTimeMillis()
         if (pkg in fbPkgs && bad >= 1) {
@@ -1283,11 +1288,99 @@ class GuardService : AccessibilityService() {
         }
         if (bad >= 2) showWarning(pkg)
     }
+    // ---------- ইনবক্স বনাম খোলা চ্যাট ----------
+    private val CHAT_NONE = 0
+    private val CHAT_INBOX = 1
+    private val CHAT_OPEN = 2
+    private var lastChatBackAt = 0L
+    // শুধু মেসেজিংয়ের অ্যাপ: এখানে কম্পোজার (নিচের লেখার বক্স) না থাকলে সেটা ইনবক্স/তালিকা
+    private val chatApps = setOf(
+        "com.facebook.orca", "com.facebook.mlite", "com.whatsapp", "com.whatsapp.w4b",
+        "org.telegram.messenger", "org.telegram.messenger.web", "org.telegram.plus", "org.thunderdog.challegram",
+        "com.viber.voip", "com.imo.android.imoim", "org.thoughtcrime.securesms", "jp.naver.line.android",
+        "com.snapchat.android", "com.skype.raider", "com.google.android.apps.messaging"
+    )
+    /**
+     * CHAT_OPEN  : চ্যাট খোলা (নিচে মেসেজ লেখার বক্স আছে)
+     * CHAT_INBOX : মেসেজিং অ্যাপের ইনবক্স/তালিকা, বা Instagram-এর DM ইনবক্স
+     * CHAT_NONE  : সাধারণ স্ক্রিন (ফিড ইত্যাদি) — আগের মতোই স্ক্যান হবে
+     */
+    private fun chatMode(root: AccessibilityNodeInfo, pkg: String): Int {
+        val dedicated = pkg in chatApps
+        val mixed = pkg in igPkgs || pkg in fbPkgs
+        if (!dedicated && !mixed) return CHAT_NONE
+        val h = resources.displayMetrics.heightPixels
+        var composer = false
+        var inboxHint = false
+        val cnt = intArrayOf(0)
+        val r = Rect()
+        fun walk(n: AccessibilityNodeInfo?, d: Int) {
+            if (n == null || cnt[0] > 1500 || d > 40 || composer) return
+            cnt[0]++
+            if (n.isVisibleToUser) {
+                val id = n.viewIdResourceName?.lowercase() ?: ""
+                if (n.isEditable && !n.isPassword) {
+                    n.getBoundsInScreen(r)
+                    // কিবোর্ড খোলা থাকলেও বক্সটা স্ক্রিনের ৩০%-এর নিচে থাকে; ইনবক্সের সার্চ বক্স থাকে ওপরে
+                    if (r.top > h * 30 / 100) {
+                        var hint = ""
+                        if (Build.VERSION.SDK_INT >= 26) hint = n.hintText?.toString() ?: ""
+                        val sx = (id + " " + hint + " " + (n.text?.toString() ?: "") + " " +
+                            (n.contentDescription?.toString() ?: "")).lowercase()
+                        val isSearch = sx.contains("search") || sx.contains("খুঁজ") || sx.contains("সার্চ")
+                        val isComment = sx.contains("comment") || sx.contains("মন্তব্য") || sx.contains("কমেন্ট")
+                        val isMsg = sx.contains("message") || sx.contains("মেসেজ") || sx.contains("বার্তা") ||
+                            sx.contains("composer") || sx.contains("entry") || sx.contains("chat")
+                        if (!isSearch && !isComment && (dedicated || isMsg)) { composer = true; return }
+                    }
+                }
+                if (mixed && inboxIds.any { id.contains(it) }) inboxHint = true
+            }
+            for (i in 0 until n.childCount) walk(n.getChild(i), d + 1)
+        }
+        walk(root, 0)
+        return when {
+            composer -> CHAT_OPEN
+            dedicated -> CHAT_INBOX
+            inboxHint -> CHAT_INBOX
+            else -> CHAT_NONE
+        }
+    }
+    // চ্যাটের ফ্রেমের (মেসেজের জায়গা) লেখা; ওপরের হেডার (নাম/ছবি) বাদ
+    private fun collectChatFrame(n: AccessibilityNodeInfo?, sb: StringBuilder, depth: Int, count: IntArray, top: Int) {
+        if (n == null || count[0] > 900 || depth > 40) return
+        count[0]++
+        if (n.isVisibleToUser && !n.isPassword && !n.isEditable) {
+            val r = Rect()
+            n.getBoundsInScreen(r)
+            if (r.top >= top) {
+                n.text?.let { sb.append(it).append('\n') }
+                n.contentDescription?.let { sb.append(it).append('\n') }
+            }
+        }
+        for (i in 0 until n.childCount) collectChatFrame(n.getChild(i), sb, depth + 1, count, top)
+    }
+    private fun scanChatFrame(root: AccessibilityNodeInfo, pkg: String) {
+        val h = resources.displayMetrics.heightPixels
+        val sb = StringBuilder()
+        collectChatFrame(root, sb, 0, intArrayOf(0), h * 12 / 100)
+        val bad = Guard.badCount(this, sb.toString())
+        Diag.textBad = bad; Diag.textChars = sb.length; Diag.textAt = System.currentTimeMillis()
+        if (bad < 1) return
+        val now = System.currentTimeMillis()
+        if (now - lastChatBackAt < 1000) return
+        lastChatBackAt = now
+        Diag.lastBlock = pkg.substringAfterLast('.') + " chat-back"; Diag.lastBlockAt = now
+        performGlobalAction(GLOBAL_ACTION_BACK)
+        toast("🚫 NafsGuard: চ্যাটে নিষিদ্ধ শব্দ, ব্যাক করা হলো")
+    }
     private var lastHideAt = 0L
     private fun isHideLabel(n: AccessibilityNodeInfo): Boolean {
         val t = ((n.contentDescription?.toString() ?: "") + " " + (n.text?.toString() ?: "")).trim().lowercase()
         if (t.isEmpty() || t.length > 24) return false
-        return t.contains("hide") || t.contains("লুকান") || t.contains("লুকিয়ে") || t.contains("সরান")
+        return t.contains("hide") || t.contains("লুকান") || t.contains("লুকিয়ে") || t.contains("সরান") ||
+            t.contains("close") || t.contains("dismiss") || t.contains("not interested") ||
+            t == "x" || t == "✕" || t == "×" || t == "বন্ধ করুন"
     }
     private fun findHideButtons(n: AccessibilityNodeInfo?, out: MutableList<AccessibilityNodeInfo>, depth: Int, cnt: IntArray) {
         if (n == null || depth > 30 || cnt[0] > 600) return
@@ -1332,24 +1425,53 @@ class GuardService : AccessibilityService() {
                 findHideButtons(anc, btns, 0, intArrayOf(0))
                 if (btns.isNotEmpty()) {
                     // এই লেখার ঠিক ওপরের (বা একই লাইনের) সবচেয়ে কাছের বাটন বেছে নেওয়া
+                    // আগে শর্ত ছিল বাটনের top <= লেখার মাঝ-রেখা; হেডারে X বাটন লেখার সাথে একই লাইনে
+                    // থাকলে সামান্য নিচে পড়লেও বাদ পড়ে যেত। এখন সবচেয়ে কাছের বাটনটাই নেওয়া হয়।
                     var best: AccessibilityNodeInfo? = null
-                    var bestTop = Int.MIN_VALUE
+                    var bestScore = Int.MAX_VALUE
                     for (b in btns) {
                         b.getBoundsInScreen(r)
-                        if (r.top <= br.centerY() && r.top > bestTop) { bestTop = r.top; best = b }
+                        val dy = br.centerY() - r.centerY()
+                        val score = if (dy >= -120) Math.abs(dy) else 100000 + Math.abs(dy)
+                        if (score < bestScore) { bestScore = score; best = b }
                     }
                     if (best != null) {
                         lastHideAt = now
                         if (clickNode(best)) {
                             Diag.lastBlock = "fb hide post"; Diag.lastBlockAt = now
+                            Diag.hideNote = ""
                             return true
                         }
                     }
+                    Diag.hideNote = "বাটন পেয়েছি কিন্তু চাপ কাজ করেনি (${btns.size}টি)"; Diag.hideNoteAt = now
                     break
                 }
                 anc = anc.parent
                 level++
             }
+        }
+        if (Diag.hideNote.isEmpty() || now - Diag.hideNoteAt > 3000) {
+            // কোন বাটন পাওয়া যায়নি: পোস্টের কাছের ক্লিকযোগ্য বাটনগুলোর নাম লিখে রাখা (ডায়াগনস্টিকে দেখা যাবে)
+            try {
+                val names = ArrayList<String>()
+                val bn = bads[0]
+                var a: AccessibilityNodeInfo? = bn.parent
+                var lv = 0
+                while (a != null && lv < 6 && names.size < 8) {
+                    fun grab(x: AccessibilityNodeInfo?, d: Int) {
+                        if (x == null || d > 6 || names.size >= 8) return
+                        if (x.isClickable) {
+                            val nm = ((x.contentDescription?.toString() ?: "") + "|" + (x.text?.toString() ?: "")).trim('|', ' ')
+                            names.add((if (nm.isEmpty()) (x.className?.toString() ?: "?").substringAfterLast('.') else nm).take(20))
+                        }
+                        for (i in 0 until x.childCount) grab(x.getChild(i), d + 1)
+                    }
+                    grab(a, 0)
+                    a = a.parent; lv++
+                }
+                Diag.hideNote = "হাইড বাটন নেই; আশেপাশে: " + names.distinct().joinToString(" ; ")
+                Diag.hideNoteAt = now
+            } catch (e: Throwable) {}
         }
         return false
     }
