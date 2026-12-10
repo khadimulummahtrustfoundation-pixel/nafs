@@ -219,6 +219,12 @@ object Prefs {
     fun mediaAccess(c: Context) = sp(c).getBoolean("mediaAccess", false)
     fun setMediaAccess(c: Context, v: Boolean) = sp(c).edit().putBoolean("mediaAccess", v).apply()
 
+    // ---- সব অ্যাপে ছবি ব্লার ----
+    fun imgBlurFeature(c: Context) = sp(c).getBoolean("imgBlurFeature", false)   // অ্যাপের সুইচ (ভাসমান বাটন দেখাবে)
+    fun setImgBlurFeature(c: Context, v: Boolean) = sp(c).edit().putBoolean("imgBlurFeature", v).apply()
+    fun imgBlurOn(c: Context) = sp(c).getBoolean("imgBlurOn", true)               // ভাসমান বাটনের চালু/বন্ধ
+    fun setImgBlurOn(c: Context, v: Boolean) = sp(c).edit().putBoolean("imgBlurOn", v).apply()
+
     // ---- Terabox/Telegram/WhatsApp লিংক ব্লক (যে ইউজার চালু করবে শুধু তার ফোনে কাজ করবে) ----
     fun linkBlock(c: Context) = sp(c).getBoolean("linkBlock", false)
     fun setLinkBlock(c: Context, v: Boolean) = sp(c).edit().putBoolean("linkBlock", v).apply()
