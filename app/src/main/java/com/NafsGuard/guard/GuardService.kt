@@ -1279,6 +1279,10 @@ class GuardService : AccessibilityService() {
         Diag.chatMode = when (cm) { CHAT_INBOX -> "ইনবক্স (স্ক্যান বন্ধ)"; CHAT_OPEN -> "চ্যাট খোলা"; else -> "-" }
         if (cm == CHAT_INBOX) { Diag.textBad = 0; Diag.textAt = System.currentTimeMillis(); return }
         if (cm == CHAT_OPEN) { scanChatFrame(root, pkg); return }
+        if (pkg in fbPkgs && menuHideUntil > 0L) {
+            if (clickMenuHide(root)) return
+            if (System.currentTimeMillis() > menuHideUntil) menuHideUntil = 0L
+        }
         val bad = Guard.badCount(this, sb.toString())
         Diag.textNodes = cnt[0]; Diag.textChars = sb.length; Diag.textBad = bad; Diag.textAt = System.currentTimeMillis()
         if (pkg in fbPkgs && bad >= 1) {
@@ -1407,26 +1411,81 @@ class GuardService : AccessibilityService() {
         }
         return false
     }
-    // বাজে লেখাওয়ালা পোস্টের নিজের ❌ (Hide post) বাটন খুঁজে চাপ দেয়। পেলে true।
+    // বাজে লেখাওয়ালা পোস্ট লুকানোর ৩ ধাপ (একটা না মিললে পরেরটা):
+    //  ১) পোস্টের ❌ বাটন, যার নামে hide/লুকান/close ইত্যাদি আছে
+    //  ২) নাম না থাকলে: পোস্টের হেডারের ডান পাশের ছোট ক্লিকযোগ্য বাটন (সবচেয়ে ডানেরটা = ❌ বা "...")
+    //  ৩) "..." চাপা পড়ে মেনু খুললে মেনুর "Hide post / Hide ad / পোস্ট লুকান" আইটেমে চাপ (menuHideUntil দিয়ে)
+    private var menuHideUntil = 0L
+    private fun isMenuHideItem(n: AccessibilityNodeInfo): Boolean {
+        val t = ((n.text?.toString() ?: "") + " " + (n.contentDescription?.toString() ?: "")).trim().lowercase()
+        if (t.isEmpty() || t.length > 40) return false
+        if (t.startsWith("hide all") || t.startsWith("hide posts from") || t.contains("সব")) return false
+        return t.startsWith("hide post") || t.startsWith("hide ad") || t == "hide" || t.startsWith("hide this") ||
+            t.startsWith("পোস্ট লুকান") || t.startsWith("বিজ্ঞাপন লুকান") || t.startsWith("লুকান") || t.startsWith("এই পোস্ট লুকান")
+    }
+    private fun findMenuHide(n: AccessibilityNodeInfo?, depth: Int, cnt: IntArray): AccessibilityNodeInfo? {
+        if (n == null || depth > 40 || cnt[0] > 1500) return null
+        cnt[0]++
+        if (n.isVisibleToUser && isMenuHideItem(n)) return n
+        for (i in 0 until n.childCount) {
+            val f = findMenuHide(n.getChild(i), depth + 1, cnt)
+            if (f != null) return f
+        }
+        return null
+    }
+    // "..." মেনু খোলা থাকলে তার "Hide post" আইটেম চাপে
+    private fun clickMenuHide(root: AccessibilityNodeInfo): Boolean {
+        val now = System.currentTimeMillis()
+        if (menuHideUntil < now) return false
+        val item = findMenuHide(root, 0, intArrayOf(0)) ?: return false
+        if (clickNode(item)) {
+            menuHideUntil = 0L
+            Diag.lastBlock = "fb hide post (menu)"; Diag.lastBlockAt = now
+            Diag.hideNote = ""
+            return true
+        }
+        return false
+    }
+    private fun smallRightButtons(n: AccessibilityNodeInfo?, out: MutableList<AccessibilityNodeInfo>, depth: Int,
+                                  cnt: IntArray, w: Int, h: Int, maxPx: Int) {
+        if (n == null || depth > 30 || cnt[0] > 700) return
+        cnt[0]++
+        val cls0 = n.className?.toString() ?: ""
+        if (n.isVisibleToUser && (n.isClickable || cls0.contains("ImageView") || cls0.contains("Button"))) {
+            val r = Rect()
+            n.getBoundsInScreen(r)
+            if (r.width() in 1..maxPx && r.height() in 1..maxPx && r.left > w * 70 / 100 && r.top > h * 15 / 100) out.add(n)
+        }
+        for (i in 0 until n.childCount) smallRightButtons(n.getChild(i), out, depth + 1, cnt, w, h, maxPx)
+    }
+    private fun describeNode(n: AccessibilityNodeInfo): String {
+        val r = Rect(); n.getBoundsInScreen(r)
+        val nm = ((n.contentDescription?.toString() ?: "") + "|" + (n.text?.toString() ?: "")).trim('|', ' ')
+        val cls = (n.className?.toString() ?: "?").substringAfterLast('.')
+        return (if (nm.isEmpty()) cls else nm).take(18) + "@" + r.left + "," + r.top
+    }
     private fun hideBadFbPost(root: AccessibilityNodeInfo): Boolean {
         val now = System.currentTimeMillis()
         if (now - lastHideAt < 1500) return false
         val bads = ArrayList<AccessibilityNodeInfo>()
         findBadNodes(root, bads, 0, intArrayOf(0))
         if (bads.isEmpty()) return false
-        val r = android.graphics.Rect()
+        val dm = resources.displayMetrics
+        val sw = dm.widthPixels
+        val sh = dm.heightPixels
+        val maxPx = (72 * dm.density).toInt()
+        val r = Rect()
+        var note = ""
         for (bn in bads) {
-            val br = android.graphics.Rect()
+            val br = Rect()
             bn.getBoundsInScreen(br)
             var anc: AccessibilityNodeInfo? = bn.parent
             var level = 0
             while (anc != null && level < 12) {
+                // ধাপ ১: নাম-ওয়ালা hide বাটন
                 val btns = ArrayList<AccessibilityNodeInfo>()
                 findHideButtons(anc, btns, 0, intArrayOf(0))
                 if (btns.isNotEmpty()) {
-                    // এই লেখার ঠিক ওপরের (বা একই লাইনের) সবচেয়ে কাছের বাটন বেছে নেওয়া
-                    // আগে শর্ত ছিল বাটনের top <= লেখার মাঝ-রেখা; হেডারে X বাটন লেখার সাথে একই লাইনে
-                    // থাকলে সামান্য নিচে পড়লেও বাদ পড়ে যেত। এখন সবচেয়ে কাছের বাটনটাই নেওয়া হয়।
                     var best: AccessibilityNodeInfo? = null
                     var bestScore = Int.MAX_VALUE
                     for (b in btns) {
@@ -1442,37 +1501,77 @@ class GuardService : AccessibilityService() {
                             Diag.hideNote = ""
                             return true
                         }
+                        note = "নামওয়ালা বাটন পেয়েছি কিন্তু চাপ কাজ করেনি: " + describeNode(best)
                     }
-                    Diag.hideNote = "বাটন পেয়েছি কিন্তু চাপ কাজ করেনি (${btns.size}টি)"; Diag.hideNoteAt = now
                     break
+                }
+                // ধাপ ২: নাম নেই — হেডারের ডানের ছোট বাটন
+                val cands = ArrayList<AccessibilityNodeInfo>()
+                smallRightButtons(anc, cands, 0, intArrayOf(0), sw, sh, maxPx)
+                if (cands.isNotEmpty()) {
+                    var rowY = Int.MIN_VALUE
+                    for (c in cands) {
+                        c.getBoundsInScreen(r)
+                        if (r.centerY() <= br.centerY() + 40 && r.centerY() > rowY) rowY = r.centerY()
+                    }
+                    if (rowY != Int.MIN_VALUE) {
+                        var pick: AccessibilityNodeInfo? = null
+                        var pickLeft = -1
+                        var rowCount = 0
+                        for (c in cands) {
+                            c.getBoundsInScreen(r)
+                            if (Math.abs(r.centerY() - rowY) <= 50) {
+                                rowCount++
+                                if (r.left > pickLeft) { pickLeft = r.left; pick = c }
+                            }
+                        }
+                        // পোস্টের হেডারে "..." ও ❌ দুটো বাটন একই সারিতে থাকে। একটাই থাকলে (যেমন নিচের রিঅ্যাকশন আইকন) চাপা হবে না
+                        if (rowCount < 2 && pick != null) {
+                            // শুধু "..." আছে (❌ নেই): হেডারের "..." হলে চাপা হবে, তারপর মেনুর Hide post খোঁজা হবে।
+                            // নিচের লাইক/রিঅ্যাকশন আইকন ভুলে ধরা এড়াতে: বাজে লেখার ওপরে ও কাছে থাকতে হবে, নামে react/like/comment/share থাকা চলবে না
+                            pick!!.getBoundsInScreen(r)
+                            val pnm = ((pick!!.contentDescription?.toString() ?: "") + " " + (pick!!.text?.toString() ?: "")).lowercase()
+                            val okPos = r.centerY() <= br.top + 20 && br.top - r.centerY() <= 600
+                            val badName = listOf("react", "like", "comment", "share", "লাইক", "কমেন্ট", "শেয়ার").any { pnm.contains(it) }
+                            if (!okPos || badName) pick = null
+                        }
+                        if (pick != null) {
+                            lastHideAt = now
+                            val pd = describeNode(pick)
+                            if (clickNode(pick)) {
+                                // যদি এটা "..." হয়ে থাকে তবে মেনু খুলবে; ৫ সেকেন্ড মেনুর Hide আইটেম খোঁজা হবে
+                                menuHideUntil = now + 5000
+                                Diag.lastBlock = "fb hide: ডানের বাটন চাপা ($pd)"; Diag.lastBlockAt = now
+                                Diag.hideNote = "নামহীন ডানের বাটন চাপা হয়েছে: $pd"
+                                Diag.hideNoteAt = now
+                                return true
+                            }
+                            note = "ডানের বাটন পেয়েছি কিন্তু চাপ কাজ করেনি: $pd"
+                        }
+                    }
                 }
                 anc = anc.parent
                 level++
             }
         }
-        if (Diag.hideNote.isEmpty() || now - Diag.hideNoteAt > 3000) {
-            // কোন বাটন পাওয়া যায়নি: পোস্টের কাছের ক্লিকযোগ্য বাটনগুলোর নাম লিখে রাখা (ডায়াগনস্টিকে দেখা যাবে)
+        if (note.isEmpty()) {
             try {
                 val names = ArrayList<String>()
-                val bn = bads[0]
-                var a: AccessibilityNodeInfo? = bn.parent
+                var a: AccessibilityNodeInfo? = bads[0].parent
                 var lv = 0
-                while (a != null && lv < 6 && names.size < 8) {
+                while (a != null && lv < 8 && names.size < 8) {
                     fun grab(x: AccessibilityNodeInfo?, d: Int) {
                         if (x == null || d > 6 || names.size >= 8) return
-                        if (x.isClickable) {
-                            val nm = ((x.contentDescription?.toString() ?: "") + "|" + (x.text?.toString() ?: "")).trim('|', ' ')
-                            names.add((if (nm.isEmpty()) (x.className?.toString() ?: "?").substringAfterLast('.') else nm).take(20))
-                        }
+                        if (x.isClickable) names.add(describeNode(x))
                         for (i in 0 until x.childCount) grab(x.getChild(i), d + 1)
                     }
                     grab(a, 0)
                     a = a.parent; lv++
                 }
-                Diag.hideNote = "হাইড বাটন নেই; আশেপাশে: " + names.distinct().joinToString(" ; ")
-                Diag.hideNoteAt = now
+                note = "বাটন পাইনি; আশেপাশের ক্লিকযোগ্য: " + names.distinct().joinToString(" ; ")
             } catch (e: Throwable) {}
         }
+        Diag.hideNote = note; Diag.hideNoteAt = now
         return false
     }
     private fun blurBitmap(src: Bitmap): Bitmap {
