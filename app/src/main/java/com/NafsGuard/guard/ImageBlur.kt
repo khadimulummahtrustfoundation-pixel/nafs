@@ -24,22 +24,18 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityNodeInfo
-import com.google.mlkit.vision.common.InputImage
-import com.google.mlkit.vision.face.FaceDetection
-import com.google.mlkit.vision.face.FaceDetectorOptions
-import com.google.mlkit.vision.label.ImageLabeling
-import com.google.mlkit.vision.label.defaults.ImageLabelerOptions
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
 
 /**
- * সব অ্যাপে শুধু মানুষের ছবির ওপর সাদা গ্লসি কাঁচের পর্দা।
+ * সব অ্যাপে শুধু নারীদের ছবির ওপর সাদা গ্লসি কাঁচের পর্দা।
  *
  * গতি ও লেগে থাকা:
  *  • আলাদা ব্যাকগ্রাউন্ড থ্রেডে ছবির জায়গা খোঁজা হয় (মূল থ্রেড আটকায় না)।
  *  • একবার ছবি ধরা পড়লে পুরো গাছ আবার না ঘেঁটে শুধু সেই ছবির নোড refresh করে নতুন জায়গা নেওয়া হয় — অনেক দ্রুত।
  *  • মূল থ্রেডে প্রতি ফ্রেমে (Choreographer) পর্দার জায়গা বদলানো হয়, আর গতি (velocity) ধরে সামান্য আগাম
  *    অনুমান করে বসানো হয়, তাই স্ক্রোলের সময় পর্দা পোস্টের সাথে লেগে থেকে মসৃণভাবে ওপরে/নিচে বেরিয়ে যায়।
- *  • মানুষ যাচাই আগের মতোই (স্ক্রিনশট + ML Kit, ফোনের ভেতরে)।
+ *  • মানুষ যাচাই আগের মতোই (স্ক্রিনশট + Porda AI মডেল, ফোনের ভেতরে)।
  */
 class ImageBlur(private val svc: AccessibilityService) {
     private val wm = svc.getSystemService(Context.WINDOW_SERVICE) as WindowManager
@@ -75,19 +71,9 @@ class ImageBlur(private val svc: AccessibilityService) {
     private var needFull = false
     private var lastInfoAt = 0L
 
-    private val faceDet by lazy {
-        FaceDetection.getClient(FaceDetectorOptions.Builder()
-            .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_FAST)
-            .setMinFaceSize(0.05f).build())
-    }
-    private val labeler by lazy {
-        ImageLabeling.getClient(ImageLabelerOptions.Builder().setConfidenceThreshold(0.65f).build())
-    }
-    // ML Kit-এর ছবি-লেবেলে মানুষ বোঝায় এমন নাম (শুধু স্পষ্টগুলো)
-    private val personLabels = setOf(
-        "person", "selfie", "girl", "boy", "woman", "man", "human", "child", "toddler", "bikini", "swimwear",
-        "lingerie", "undergarment", "thigh", "abdomen", "chest", "muscle", "barechested", "veil", "hijab"
-    )
+    // নারী শনাক্তের মডেল আলাদা থ্রেডে চলে
+    private val porda = PordaDetector(svc)
+    private val detectExec = Executors.newSingleThreadExecutor()
 
     private fun dp(v: Int) = (v * dm.density).toInt()
 
@@ -265,7 +251,7 @@ class ImageBlur(private val svc: AccessibilityService) {
         if (now - lastInfoAt > 500) {
             lastInfoAt = now
             Diag.imgInfo = "ছবি-মতো ${tracks.size}, ঢাকা ${out.size}, যাচাই বাকি ${out.count { it.pending }}, " +
-                "মানুষ-রায় ${verdicts.values.count { it.person && !it.retry }}/${verdicts.size}, স্ক্রিনশট ঠিক $shotOk/ব্যর্থ $shotFail"
+                "নারী-রায় ${verdicts.values.count { it.person && !it.retry }}/${verdicts.size}, স্ক্রিনশট ঠিক $shotOk/ব্যর্থ $shotFail"
         }
     }
 
@@ -410,9 +396,8 @@ class ImageBlur(private val svc: AccessibilityService) {
     private fun detect(shot: Bitmap, batch: List<Cand>) {
         val sx = shot.width.toFloat() / dm.widthPixels
         val sy = shot.height.toFloat() / dm.heightPixels
-        var left = batch.size
-        fun done() { left--; if (left <= 0) { analyzing = false; try { shot.recycle() } catch (e: Throwable) {} } }
-        for (c in batch) {
+        detectExec.execute {
+          for (c in batch) {
             var crop: Bitmap? = null
             try {
                 val x = (c.rect.left * sx).toInt().coerceIn(0, shot.width - 1)
@@ -428,40 +413,33 @@ class ImageBlur(private val svc: AccessibilityService) {
                 } else raw
             } catch (e: Throwable) {}
             val cb = crop
-            if (cb == null) { verdicts[c.key] = Verdict(true, System.currentTimeMillis(), true); done(); continue }
+            if (cb == null) { verdicts[c.key] = Verdict(true, System.currentTimeMillis(), true); continue }
             // ছবি তখনো লোড হয়নি (প্রায় একরঙা): রায় না দিয়ে ঢেকে রাখা, ৩ সেকেন্ড পর আবার যাচাই
             if (isBlank(cb)) {
                 verdicts[c.key] = Verdict(true, System.currentTimeMillis(), true)
                 try { cb.recycle() } catch (e: Throwable) {}
-                done(); continue
+                continue
             }
-            val img = InputImage.fromBitmap(cb, 0)
-            fun finish(person: Boolean) {
-                verdicts[c.key] = Verdict(person, System.currentTimeMillis())
-                if (person) {
-                    try {
-                        val bl = makeBlur(cb)
+            try {
+                val woman = porda.hasWoman(cb)
+                verdicts[c.key] = Verdict(woman, System.currentTimeMillis())
+                if (woman) {
+                    val bl = makeBlur(cb)
+                    ui.post {
                         if (blurCache.size > 60) blurCache.clear()
                         blurCache[c.key] = bl
                         covers[c.key]?.setBlur(bl)
-                    } catch (e: Throwable) {}
+                    }
                 }
-                try { cb.recycle() } catch (e: Throwable) {}
-                done()
-            }
-            fun fail() {
+            } catch (e: Throwable) {
+                // মডেল চালানো গেল না: নিরাপদ থাকতে ঢেকে রাখা
+                android.util.Log.e("NafsPorda", "detect failed", e)
                 verdicts[c.key] = Verdict(true, System.currentTimeMillis(), true)
-                try { cb.recycle() } catch (e: Throwable) {}
-                done()
             }
-            faceDet.process(img)
-                .addOnSuccessListener { faces ->
-                    if (faces.isNotEmpty()) finish(true)
-                    else labeler.process(img)
-                        .addOnSuccessListener { labels -> finish(labels.any { it.text.lowercase() in personLabels }) }
-                        .addOnFailureListener { fail() }
-                }
-                .addOnFailureListener { fail() }
+            try { cb.recycle() } catch (e: Throwable) {}
+          }
+          try { shot.recycle() } catch (e: Throwable) {}
+          analyzing = false
         }
     }
 
