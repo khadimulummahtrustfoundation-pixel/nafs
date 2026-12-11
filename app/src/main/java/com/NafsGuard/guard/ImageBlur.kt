@@ -52,10 +52,11 @@ class ImageBlur(private val svc: AccessibilityService) {
     private class Tr(val key: String, val node: AccessibilityNodeInfo) {
         val rect = Rect(); var vx = 0f; var vy = 0f; var at = 0L; var has = false
     }
-    private class Frm(val key: String, val rect: Rect, val vx: Float, val vy: Float, val at: Long, val pending: Boolean)
+    private class Frm(val key: String, val rect: Rect, val vx: Float, val vy: Float, val at: Long, val pending: Boolean, val show: Boolean = true)
 
     private val covers = HashMap<String, Cover>()                       // মূল থ্রেড
     private val verdicts = ConcurrentHashMap<String, Verdict>()
+    private val blurCache = HashMap<String, Bitmap>()                   // মূল থ্রেড: পর্দার ঘোলা ছবি, পর্দা নতুন করে বসলেও থাকে
     private var btn: EyeButton? = null
 
     @Volatile private var analyzing = false
@@ -77,10 +78,10 @@ class ImageBlur(private val svc: AccessibilityService) {
     private val faceDet by lazy {
         FaceDetection.getClient(FaceDetectorOptions.Builder()
             .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_FAST)
-            .setMinFaceSize(0.10f).build())
+            .setMinFaceSize(0.05f).build())
     }
     private val labeler by lazy {
-        ImageLabeling.getClient(ImageLabelerOptions.Builder().setConfidenceThreshold(0.75f).build())
+        ImageLabeling.getClient(ImageLabelerOptions.Builder().setConfidenceThreshold(0.65f).build())
     }
     // ML Kit-এর ছবি-লেবেলে মানুষ বোঝায় এমন নাম (শুধু স্পষ্টগুলো)
     private val personLabels = setOf(
@@ -247,7 +248,7 @@ class ImageBlur(private val svc: AccessibilityService) {
         val canAnalyze = Build.VERSION.SDK_INT >= 30
         val out = ArrayList<Frm>()
         val tNow = System.currentTimeMillis()
-        if (verdicts.size > 250) verdicts.clear()
+        if (verdicts.size > 250) { verdicts.clear(); ui.post { blurCache.clear() } }
         for (t in tracks) {
             var v = verdicts[t.key]
             if (v != null && v.retry && tNow - v.at > 3000) { verdicts.remove(t.key); v = null }
@@ -255,6 +256,8 @@ class ImageBlur(private val svc: AccessibilityService) {
                 !canAnalyze -> out.add(Frm(t.key, Rect(t.rect), t.vx, t.vy, t.at, false))
                 v == null -> out.add(Frm(t.key, Rect(t.rect), t.vx, t.vy, t.at, true))
                 v.person -> out.add(Frm(t.key, Rect(t.rect), t.vx, t.vy, t.at, false))
+                // মানুষ-নেই রায় ৪ সেকেন্ড পর পর্দা ছাড়াই (ঝলক ছাড়া) আবার যাচাই: ছবি তখনো লোড না হলে বা স্ক্রোলে ভুল জায়গা কাটলে সুধরে যায়
+                tNow - v.at > 4000 -> out.add(Frm(t.key, Rect(t.rect), t.vx, t.vy, t.at, true, false))
                 else -> {}
             }
         }
@@ -280,10 +283,12 @@ class ImageBlur(private val svc: AccessibilityService) {
         showButton()
         if (!Prefs.imgBlurOn(svc)) { clearCovers(); return }
         val list = frames
-        reconcile(list)
+        reconcile(list.filter { it.show })
         val now = System.currentTimeMillis()
-        if (!analyzing && Build.VERSION.SDK_INT >= 30 && now - lastShotAt > 700) {
-            val pend = list.filter { it.pending }
+        if (!analyzing && Build.VERSION.SDK_INT >= 30 && now - lastShotAt > 600) {
+            // স্ক্রোল চলার সময় যাচাই নয় (স্ক্রিনশটে ছবির জায়গা সরে যায়, ভুল অংশ কাটা পড়ে)
+            val pend = list.filter { it.pending && Math.abs(it.vy) < 0.25f && Math.abs(it.vx) < 0.25f }
+                .sortedWith(compareByDescending<Frm> { it.show }.thenByDescending { it.rect.width() * it.rect.height() })
             if (pend.isNotEmpty()) analyze(pend.map { Cand(it.key, Rect(it.rect)) })
         }
     }
@@ -328,6 +333,7 @@ class ImageBlur(private val svc: AccessibilityService) {
                     lp.flags = lp.flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
                     lp.blurBehindRadius = BLUR_R
                 }
+                blurCache[f.key]?.let { nv.setBlur(it) }
                 try { wm.addView(nv, lp); covers[f.key] = nv; added = true } catch (e: Throwable) {}
             }
         }
@@ -359,7 +365,7 @@ class ImageBlur(private val svc: AccessibilityService) {
     private fun analyze(pending: List<Cand>) {
         analyzing = true
         lastShotAt = System.currentTimeMillis()
-        val batch = pending.sortedByDescending { it.rect.width() * it.rect.height() }.take(4)
+        val batch = pending.take(4)
         val hidden = batch.mapNotNull { covers[it.key] }
         hiddenForShot = true
         for (cv in hidden) setCoverVisible(cv, false)
@@ -423,10 +429,23 @@ class ImageBlur(private val svc: AccessibilityService) {
             } catch (e: Throwable) {}
             val cb = crop
             if (cb == null) { verdicts[c.key] = Verdict(true, System.currentTimeMillis(), true); done(); continue }
+            // ছবি তখনো লোড হয়নি (প্রায় একরঙা): রায় না দিয়ে ঢেকে রাখা, ৩ সেকেন্ড পর আবার যাচাই
+            if (isBlank(cb)) {
+                verdicts[c.key] = Verdict(true, System.currentTimeMillis(), true)
+                try { cb.recycle() } catch (e: Throwable) {}
+                done(); continue
+            }
             val img = InputImage.fromBitmap(cb, 0)
             fun finish(person: Boolean) {
                 verdicts[c.key] = Verdict(person, System.currentTimeMillis())
-                if (person) { try { covers[c.key]?.setBlur(makeBlur(cb)) } catch (e: Throwable) {} }
+                if (person) {
+                    try {
+                        val bl = makeBlur(cb)
+                        if (blurCache.size > 60) blurCache.clear()
+                        blurCache[c.key] = bl
+                        covers[c.key]?.setBlur(bl)
+                    } catch (e: Throwable) {}
+                }
                 try { cb.recycle() } catch (e: Throwable) {}
                 done()
             }
@@ -444,6 +463,22 @@ class ImageBlur(private val svc: AccessibilityService) {
                 }
                 .addOnFailureListener { fail() }
         }
+    }
+
+    // প্রায় একরঙা (লোড না হওয়া/ফাঁকা) ছবি কি না
+    private fun isBlank(b: Bitmap): Boolean {
+        return try {
+            val t = Bitmap.createScaledBitmap(b, 12, 12, true)
+            var sum = 0.0; var sum2 = 0.0
+            for (y in 0 until 12) for (x in 0 until 12) {
+                val c = t.getPixel(x, y)
+                val l = 0.299 * Color.red(c) + 0.587 * Color.green(c) + 0.114 * Color.blue(c)
+                sum += l; sum2 += l * l
+            }
+            if (t !== b) t.recycle()
+            val m = sum / 144.0
+            Math.sqrt(Math.max(0.0, sum2 / 144.0 - m * m)) < 7.0
+        } catch (e: Throwable) { false }
     }
 
     // আসল ছবি থেকেই ঘোলা (frosted glass) ছবি: খুব ছোট করে বড় করলে ব্লার দেখায়
