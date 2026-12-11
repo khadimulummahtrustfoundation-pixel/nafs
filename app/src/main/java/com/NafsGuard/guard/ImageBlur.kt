@@ -45,29 +45,29 @@ class ImageBlur(private val svc: AccessibilityService) {
     private val ui = Handler(Looper.getMainLooper())
 
     private class Cand(val key: String, val rect: Rect)
-    private class Verdict(val person: Boolean, val at: Long)
+    private class Verdict(val person: Boolean, val at: Long, val retry: Boolean = false)
 
     private val covers = HashMap<String, Cover>()
     private val verdicts = HashMap<String, Verdict>()
     private var btn: EyeButton? = null
 
     @Volatile private var analyzing = false
+    private var shotOk = 0
+    private var shotFail = 0
     private var lastShotAt = 0L
 
     private val faceDet by lazy {
         FaceDetection.getClient(FaceDetectorOptions.Builder()
             .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_FAST)
-            .setMinFaceSize(0.06f).build())
+            .setMinFaceSize(0.10f).build())
     }
     private val labeler by lazy {
-        ImageLabeling.getClient(ImageLabelerOptions.Builder().setConfidenceThreshold(0.6f).build())
+        ImageLabeling.getClient(ImageLabelerOptions.Builder().setConfidenceThreshold(0.75f).build())
     }
-    // ML Kit-এর ছবি-লেবেলে মানুষ/শরীর বোঝায় এমন নাম
+    // ML Kit-এর ছবি-লেবেলে মানুষ বোঝায় এমন নাম (শুধু স্পষ্টগুলো; "skin/hair/nose" জাতীয় সাধারণ লেবেল বাদ — ওগুলো বিড়াল, খাবার ইত্যাদিতেও আসে)
     private val personLabels = setOf(
-        "person", "selfie", "face", "skin", "hair", "smile", "lip", "beard", "muscle", "thigh", "leg", "arm",
-        "abdomen", "chest", "shoulder", "neck", "bikini", "swimwear", "lingerie", "undergarment", "cheek",
-        "eyebrow", "forehead", "chin", "jaw", "girl", "boy", "woman", "man", "human", "child", "toddler",
-        "veil", "hijab", "turban", "eyelash", "nose", "mouth", "joint", "barechested", "trunk", "back"
+        "person", "selfie", "girl", "boy", "woman", "man", "human", "child", "toddler", "bikini", "swimwear",
+        "lingerie", "undergarment", "thigh", "abdomen", "chest", "muscle", "barechested", "veil", "hijab"
     )
 
     private fun dp(v: Int) = (v * dm.density).toInt()
@@ -110,13 +110,16 @@ class ImageBlur(private val svc: AccessibilityService) {
                 val desc = n.contentDescription?.toString()?.lowercase() ?: ""
                 // Lite অ্যাপে ছবির নোডে নাম/ক্লাস নাও থাকতে পারে, তাই লেখাহীন বড় "পাতা" (কোনো child নেই) ভিউও ধরা হয়;
                 // মানুষ-যাচাইয়ে ফাঁকা জায়গা বাদ পড়ে যায়
-                val blankLeaf = n.childCount == 0 && desc.isEmpty() && n.text.isNullOrEmpty()
+                val blankLeaf = n.childCount == 0 && desc.isEmpty() && n.text.isNullOrEmpty() && !n.isScrollable
                 val looksImage = cls.contains("ImageView") || cls.contains("Image") || desc.startsWith("may be an image") ||
                     desc.contains("image of") || desc.startsWith("photo") || desc.startsWith("ছবি") || blankLeaf
                 if (looksImage) {
                     val r = Rect()
                     n.getBoundsInScreen(r)
-                    if (r.intersect(0, 0, sw, sh) && r.width() >= sw * 35 / 100 && r.height() >= sh * 12 / 100) {
+                    // পুরো স্ক্রিন/ফিড ঢাকা এড়াতে উচ্চতার সীমা: "লেখাহীন পাতা" ভিউ হলে ৫৫% এর বেশি নয়, ছবির ক্লাস হলে ৮৫%
+                    val maxH = if (cls.contains("Image") || desc.startsWith("may be an image") || desc.contains("image of") ||
+                        desc.startsWith("photo") || desc.startsWith("ছবি")) sh * 85 / 100 else sh * 55 / 100
+                    if (r.intersect(0, 0, sw, sh) && r.width() >= sw * 35 / 100 && r.height() >= sh * 12 / 100 && r.height() <= maxH) {
                         val key = (n.viewIdResourceName ?: "") + "#" + n.hashCode() + "#" + desc.hashCode()
                         addCand(cands, Cand(key, r))
                         return
@@ -133,19 +136,17 @@ class ImageBlur(private val svc: AccessibilityService) {
         val show = ArrayList<Cand>()
         val pending = ArrayList<Cand>()
         for (c in cands) {
-            val v = verdicts[c.key]
+            var v = verdicts[c.key]
+            if (v != null && v.retry && now - v.at > 3000) { verdicts.remove(c.key); v = null }   // যাচাই ব্যর্থ হয়েছিল: আবার চেষ্টা
             when {
                 !canAnalyze -> show.add(c)                       // স্ক্রিনশট নেই: সব ঢাকা
                 v == null -> { show.add(c); pending.add(c) }     // যাচাই বাকি: আপাতত ঢাকা
-                v.person -> {
-                    show.add(c)
-                    if (now - v.at > 20000) pending.add(c)       // পুরনো রায়: আবার যাচাই
-                }
-                else -> if (now - v.at > 20000) { show.add(c); pending.add(c) }
+                v.person -> show.add(c)                          // মানুষ আছে: ঢাকা থাকবে
+                else -> {}                                       // মানুষ নেই: ঢাকা নেই
             }
         }
         reconcile(show)
-        Diag.imgInfo = "নোড ${cnt[0]}, ছবি-মতো ${cands.size}, ঢাকা ${show.size}, যাচাই বাকি ${pending.size}, মানুষ-রায় ${verdicts.values.count { it.person }}/${verdicts.size}"
+        Diag.imgInfo = "নোড ${cnt[0]}, ছবি-মতো ${cands.size}, ঢাকা ${show.size}, যাচাই বাকি ${pending.size}, মানুষ-রায় ${verdicts.values.count { it.person && !it.retry }}/${verdicts.size}, স্ক্রিনশট ঠিক $shotOk/ব্যর্থ $shotFail"
         if (pending.isNotEmpty() && !analyzing && now - lastShotAt > 700) analyze(pending)
     }
 
@@ -229,6 +230,7 @@ class ImageBlur(private val svc: AccessibilityService) {
                         } catch (e: Throwable) {}
                         for (cv in hidden) setCoverVisible(cv, true)      // সাথে সাথে আবার ঢাকা
                         if (bmp == null) { failSafe(batch); return }
+                        shotOk++
                         detect(bmp, batch)
                     }
                     override fun onFailure(code: Int) {
@@ -245,8 +247,9 @@ class ImageBlur(private val svc: AccessibilityService) {
 
     // যাচাই করা গেল না: নিরাপদ থাকতে "মানুষ আছে" ধরে ঢেকে রাখা, ~৩ সেকেন্ড পর আবার চেষ্টা
     private fun failSafe(batch: List<Cand>) {
-        val t = System.currentTimeMillis() - 17000
-        for (c in batch) verdicts[c.key] = Verdict(true, t)
+        val t = System.currentTimeMillis()
+        shotFail++
+        for (c in batch) verdicts[c.key] = Verdict(true, t, true)
         analyzing = false
     }
 
@@ -271,30 +274,37 @@ class ImageBlur(private val svc: AccessibilityService) {
                 } else raw
             } catch (e: Throwable) {}
             val cb = crop
-            if (cb == null) { verdicts[c.key] = Verdict(true, System.currentTimeMillis() - 17000); done(); continue }
+            if (cb == null) { verdicts[c.key] = Verdict(true, System.currentTimeMillis(), true); done(); continue }
             val img = InputImage.fromBitmap(cb, 0)
+            fun finish(person: Boolean) {
+                verdicts[c.key] = Verdict(person, System.currentTimeMillis())
+                if (person) { try { covers[c.key]?.setBlur(makeBlur(cb)) } catch (e: Throwable) {} }
+                try { cb.recycle() } catch (e: Throwable) {}
+                done()
+            }
+            fun fail() {
+                verdicts[c.key] = Verdict(true, System.currentTimeMillis(), true)
+                try { cb.recycle() } catch (e: Throwable) {}
+                done()
+            }
             faceDet.process(img)
                 .addOnSuccessListener { faces ->
-                    if (faces.isNotEmpty()) {
-                        verdicts[c.key] = Verdict(true, System.currentTimeMillis())
-                        try { cb.recycle() } catch (e: Throwable) {}
-                        done()
-                    } else {
-                        labeler.process(img)
-                            .addOnSuccessListener { labels ->
-                                val p = labels.any { it.text.lowercase() in personLabels }
-                                verdicts[c.key] = Verdict(p, System.currentTimeMillis())
-                            }
-                            .addOnFailureListener { verdicts[c.key] = Verdict(true, System.currentTimeMillis() - 17000) }
-                            .addOnCompleteListener { try { cb.recycle() } catch (e: Throwable) {}; done() }
-                    }
+                    if (faces.isNotEmpty()) finish(true)
+                    else labeler.process(img)
+                        .addOnSuccessListener { labels -> finish(labels.any { it.text.lowercase() in personLabels }) }
+                        .addOnFailureListener { fail() }
                 }
-                .addOnFailureListener {
-                    verdicts[c.key] = Verdict(true, System.currentTimeMillis() - 17000)
-                    try { cb.recycle() } catch (e: Throwable) {}
-                    done()
-                }
+                .addOnFailureListener { fail() }
         }
+    }
+
+    // আসল ছবি থেকেই ঘোলা (frosted glass) ছবি: খুব ছোট করে বড় করলে ব্লার দেখায়
+    private fun makeBlur(src: Bitmap): Bitmap {
+        val w = maxOf(6, src.width / 22)
+        val h = maxOf(6, src.height / 22)
+        val a = Bitmap.createScaledBitmap(src, w, h, true)
+        val b = Bitmap.createScaledBitmap(a, maxOf(3, w / 2), maxOf(3, h / 2), true)
+        return b
     }
 
     private fun baseParams(w: Int, h: Int, touchable: Boolean): WindowManager.LayoutParams {
@@ -329,54 +339,61 @@ class ImageBlur(private val svc: AccessibilityService) {
         btn = null
     }
 
-    // ---------- ছবির পর্দা (পানির মতো: নীলচে স্বচ্ছ ঘোলা রঙ + ধীরে বয়ে যাওয়া ঢেউ) ----------
+    // ---------- ছবির পর্দা: সাদা গ্লসি দুধ-কাঁচ (কোনো অ্যানিমেশন নেই) ----------
+    // ১) Android 12+ : সিস্টেমের আসল ব্লারের ওপর হালকা সাদাটে আস্তরণ
+    // ২) অন্য ফোনে : যাচাইয়ের পর ছবিটারই ঘোলা ছোট-করা কপি; যাচাইয়ের আগে হালকা ধূসর কাঁচ
     private class Cover(c: Context, private val frosted: Boolean, private val d: Float) : View(c) {
+        private var blurBmp: Bitmap? = null
         private val bg = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val wave = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+        private val bmpP = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        private val tint = Paint(Paint.ANTI_ALIAS_FLAG)
         private val ic = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE; color = Color.WHITE; strokeCap = Paint.Cap.ROUND; strokeWidth = 3f * d
+            setShadowLayer(5f * d, 0f, 1f * d, Color.argb(170, 40, 60, 90))
         }
         private val rr = RectF()
-        private val path = android.graphics.Path()
         private val clip = android.graphics.Path()
-        private var t = 0f
+        private val streak = android.graphics.Path()
+        private val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = Color.WHITE }
+        private val border = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = Color.argb(150, 255, 255, 255) }
+        fun setBlur(b: Bitmap) { blurBmp = b; invalidate() }
         override fun onDraw(cv: Canvas) {
             val w = width.toFloat(); val h = height.toFloat()
             if (w <= 0f || h <= 0f) return
-            t += 0.055f
-            // ভিত্তি: আসল ব্লারের ওপর হালকা নীল আস্তরণ; ব্লার না থাকলে ঘন পানি-রঙা গ্রেডিয়েন্ট
-            if (frosted) {
-                bg.shader = LinearGradient(0f, 0f, 0f, h, Color.argb(95, 70, 150, 190), Color.argb(120, 30, 100, 150), Shader.TileMode.CLAMP)
-            } else {
-                bg.shader = LinearGradient(0f, 0f, w * 0.4f, h, Color.rgb(64, 150, 190), Color.rgb(26, 92, 140), Shader.TileMode.CLAMP)
-            }
             rr.set(0f, 0f, w, h)
-            clip.reset(); clip.addRoundRect(rr, 12f * d, 12f * d, android.graphics.Path.Direction.CW)
+            clip.reset(); clip.addRoundRect(rr, 14f * d, 14f * d, android.graphics.Path.Direction.CW)
             cv.save()
             cv.clipPath(clip)
-            cv.drawRect(rr, bg)
-            // ৩ স্তরের ঢেউ, আলাদা গতি ও ফেজে
-            for (k in 0 until 3) {
-                val base = h * (0.30f + 0.22f * k)
-                val amp = (6f + 3f * k) * d
-                val len = w / (1.2f + 0.5f * k)
-                val ph = t * (1f + 0.45f * k) + k * 1.7f
-                path.reset()
-                path.moveTo(0f, h)
-                path.lineTo(0f, base)
-                var x = 0f
-                while (x <= w + 8f * d) {
-                    path.lineTo(x, base + amp * Math.sin((x / len) * 6.2832 + ph).toFloat())
-                    x += 8f * d
-                }
-                path.lineTo(w, h)
-                path.close()
-                wave.color = Color.argb(if (frosted) 38 else 46, 255, 255, 255)
-                cv.drawPath(path, wave)
+            val b = blurBmp
+            if (frosted) {
+                // আসল ব্লারের ওপর সাদা দুধ-কাঁচের আস্তরণ
+                tint.color = Color.argb(120, 248, 250, 253)
+                cv.drawRect(rr, tint)
+            } else if (b != null) {
+                cv.drawBitmap(b, null, rr, bmpP)
+                tint.color = Color.argb(135, 248, 250, 253)
+                cv.drawRect(rr, tint)
+            } else {
+                bg.shader = LinearGradient(0f, 0f, w * 0.5f, h, Color.rgb(238, 241, 245), Color.rgb(214, 220, 228), Shader.TileMode.CLAMP)
+                cv.drawRect(rr, bg)
             }
+            // গ্লসি: ওপরে উজ্জ্বল আলোর আভা
+            bg.shader = LinearGradient(0f, 0f, 0f, h * 0.55f, Color.argb(120, 255, 255, 255), Color.argb(0, 255, 255, 255), Shader.TileMode.CLAMP)
+            cv.drawRect(0f, 0f, w, h * 0.55f, bg)
+            // গ্লসি: কোনাকুনি চকচকে দাগ
+            val band = Math.max(w, h) * 0.16f
+            streak.reset()
+            streak.moveTo(w * 0.18f, 0f); streak.lineTo(w * 0.18f + band, 0f)
+            streak.lineTo(w * 0.18f + band - h * 0.45f, h); streak.lineTo(w * 0.18f - h * 0.45f, h)
+            streak.close()
+            bg.shader = LinearGradient(w * 0.18f, 0f, w * 0.18f + band, 0f, intArrayOf(Color.argb(0, 255, 255, 255), Color.argb(95, 255, 255, 255), Color.argb(0, 255, 255, 255)), null, Shader.TileMode.CLAMP)
+            cv.drawPath(streak, bg)
             cv.restore()
-            drawPower(cv, w / 2, h / 2, minOf(w, h) * 0.07f + 8f * d, ic)
-            postInvalidateDelayed(60)
+            // কাঁচের সাদা সরু কিনারা
+            border.strokeWidth = 1.6f * d
+            rr.inset(0.8f * d, 0.8f * d)
+            cv.drawRoundRect(rr, 14f * d, 14f * d, border)
+            drawAlert(cv, w / 2, h / 2, minOf(w, h) * 0.07f + 10f * d, ic, dot)
         }
     }
 
@@ -412,6 +429,18 @@ class ImageBlur(private val svc: AccessibilityService) {
 
     companion object {
         private const val BLUR_R = 90
+        /** অ্যালার্ট আইকন: গোল কোনার ত্রিভুজ + ভেতরে বিস্ময়চিহ্ন (!) */
+        fun drawAlert(cv: Canvas, cx: Float, cy: Float, r: Float, line: Paint, fill: Paint) {
+            val p = android.graphics.Path()
+            val top = cy - r * 1.15f
+            val bot = cy + r * 0.85f
+            val half = r * 1.3f
+            p.moveTo(cx, top); p.lineTo(cx + half, bot); p.lineTo(cx - half, bot); p.close()
+            line.strokeJoin = Paint.Join.ROUND
+            cv.drawPath(p, line)
+            cv.drawLine(cx, cy - r * 0.45f, cx, cy + r * 0.25f, line)
+            cv.drawCircle(cx, cy + r * 0.55f, line.strokeWidth * 0.55f, fill)
+        }
         /** পাওয়ার বাটনের আইকন: ওপরে ফাঁকওয়ালা বৃত্ত + মাঝখানে দাঁড়ানো দাগ */
         fun drawPower(cv: Canvas, cx: Float, cy: Float, r: Float, p: Paint) {
             cv.drawArc(RectF(cx - r, cy - r, cx + r, cy + r), -55f, 290f, false, p)
