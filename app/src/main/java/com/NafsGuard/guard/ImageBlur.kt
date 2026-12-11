@@ -13,7 +13,11 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.os.Build
 import android.os.Handler
+import android.os.HandlerThread
 import android.os.Looper
+import android.os.PowerManager
+import android.os.SystemClock
+import android.view.Choreographer
 import android.view.Display
 import android.view.Gravity
 import android.view.MotionEvent
@@ -25,19 +29,17 @@ import com.google.mlkit.vision.face.FaceDetection
 import com.google.mlkit.vision.face.FaceDetectorOptions
 import com.google.mlkit.vision.label.ImageLabeling
 import com.google.mlkit.vision.label.defaults.ImageLabelerOptions
+import java.util.concurrent.ConcurrentHashMap
 
 /**
- * সব অ্যাপে শুধু মানুষের ছবির ওপর ঘোলা পর্দা (Google SafeSearch-এর মতো; মাঝে পাওয়ার আইকন)।
+ * সব অ্যাপে শুধু মানুষের ছবির ওপর সাদা গ্লসি কাঁচের পর্দা।
  *
- * ধাপ:
- *  ১) অ্যাক্সেসিবিলিটি থেকে বড় ছবির জায়গা (bounds) নেওয়া।
- *  ২) নতুন ছবি দেখা গেলে সাথে সাথে পর্দা দিয়ে ঢাকা ("যাচাই বাকি")।
- *  ৩) স্ক্রিনশট নিয়ে ছবির অংশ কেটে ফোনের ভেতরেই ML Kit দিয়ে মুখ/মানুষ আছে কি না দেখা (ইন্টারনেট লাগে না)।
- *     মানুষ থাকলে পর্দা থেকে যায়, না থাকলে সরে যায়। যাচাইয়ের ঠিক আগের মুহূর্তে সেই ছবির পর্দা এক ঝলকের জন্য
- *     স্বচ্ছ করা হয় (নইলে স্ক্রিনশটে পর্দাই আসবে) — তাই নতুন ছবিতে খুব অল্প সময়ের ঝলক দেখা যেতে পারে।
- *  ৪) Android 11-এর নিচে স্ক্রিনশট নেওয়া যায় না — তখন নিরাপদ থাকতে সব বড় ছবিই ঢাকা থাকে।
- * Android 12+ এ সাপোর্ট থাকলে আসল ব্লার (window blur-behind), নয়তো ঘন ঘোলা পর্দা।
- * স্ক্রিনে ভাসমান ⏻ বাটন — চাপলে চালু/বন্ধ; টেনে সরানো যায়।
+ * গতি ও লেগে থাকা:
+ *  • আলাদা ব্যাকগ্রাউন্ড থ্রেডে ছবির জায়গা খোঁজা হয় (মূল থ্রেড আটকায় না)।
+ *  • একবার ছবি ধরা পড়লে পুরো গাছ আবার না ঘেঁটে শুধু সেই ছবির নোড refresh করে নতুন জায়গা নেওয়া হয় — অনেক দ্রুত।
+ *  • মূল থ্রেডে প্রতি ফ্রেমে (Choreographer) পর্দার জায়গা বদলানো হয়, আর গতি (velocity) ধরে সামান্য আগাম
+ *    অনুমান করে বসানো হয়, তাই স্ক্রোলের সময় পর্দা পোস্টের সাথে লেগে থেকে মসৃণভাবে ওপরে/নিচে বেরিয়ে যায়।
+ *  • মানুষ যাচাই আগের মতোই (স্ক্রিনশট + ML Kit, ফোনের ভেতরে)।
  */
 class ImageBlur(private val svc: AccessibilityService) {
     private val wm = svc.getSystemService(Context.WINDOW_SERVICE) as WindowManager
@@ -45,16 +47,32 @@ class ImageBlur(private val svc: AccessibilityService) {
     private val ui = Handler(Looper.getMainLooper())
 
     private class Cand(val key: String, val rect: Rect)
+    private class CandN(val key: String, val rect: Rect, val node: AccessibilityNodeInfo)
     private class Verdict(val person: Boolean, val at: Long, val retry: Boolean = false)
+    private class Tr(val key: String, val node: AccessibilityNodeInfo) {
+        val rect = Rect(); var vx = 0f; var vy = 0f; var at = 0L; var has = false
+    }
+    private class Frm(val key: String, val rect: Rect, val vx: Float, val vy: Float, val at: Long, val pending: Boolean)
 
-    private val covers = HashMap<String, Cover>()
-    private val verdicts = HashMap<String, Verdict>()
+    private val covers = HashMap<String, Cover>()                       // মূল থ্রেড
+    private val verdicts = ConcurrentHashMap<String, Verdict>()
     private var btn: EyeButton? = null
 
     @Volatile private var analyzing = false
+    @Volatile private var frames: List<Frm> = emptyList()
+    @Volatile private var pkgOk = false
+    @Volatile private var running = false
     private var shotOk = 0
     private var shotFail = 0
     private var lastShotAt = 0L
+
+    // ব্যাকগ্রাউন্ড থ্রেড
+    private var thread: HandlerThread? = null
+    private var bg: Handler? = null
+    private val tracks = ArrayList<Tr>()
+    private var lastFull = 0L
+    private var needFull = false
+    private var lastInfoAt = 0L
 
     private val faceDet by lazy {
         FaceDetection.getClient(FaceDetectorOptions.Builder()
@@ -64,7 +82,7 @@ class ImageBlur(private val svc: AccessibilityService) {
     private val labeler by lazy {
         ImageLabeling.getClient(ImageLabelerOptions.Builder().setConfidenceThreshold(0.75f).build())
     }
-    // ML Kit-এর ছবি-লেবেলে মানুষ বোঝায় এমন নাম (শুধু স্পষ্টগুলো; "skin/hair/nose" জাতীয় সাধারণ লেবেল বাদ — ওগুলো বিড়াল, খাবার ইত্যাদিতেও আসে)
+    // ML Kit-এর ছবি-লেবেলে মানুষ বোঝায় এমন নাম (শুধু স্পষ্টগুলো)
     private val personLabels = setOf(
         "person", "selfie", "girl", "boy", "woman", "man", "human", "child", "toddler", "bikini", "swimwear",
         "lingerie", "undergarment", "thigh", "abdomen", "chest", "muscle", "barechested", "veil", "hijab"
@@ -81,6 +99,33 @@ class ImageBlur(private val svc: AccessibilityService) {
     private fun blurSupported(): Boolean =
         Build.VERSION.SDK_INT >= 31 && try { wm.isCrossWindowBlurEnabled } catch (e: Throwable) { false }
 
+    // ---------- চালু/বন্ধ (GuardService প্রতি ~০.৫ সেকেন্ডে poll() ডাকে) ----------
+    fun poll() {
+        val screenOn = try { (svc.getSystemService(Context.POWER_SERVICE) as PowerManager).isInteractive } catch (e: Throwable) { true }
+        val want = Prefs.imgBlurFeature(svc) && Prefs.loggedIn(svc) && screenOn
+        if (want && !running) start() else if (!want && running) stop()
+    }
+
+    private fun start() {
+        running = true
+        tracks.clear(); frames = emptyList(); lastFull = 0L
+        val t = HandlerThread("nafs-imgblur").also { it.start() }
+        thread = t
+        bg = Handler(t.looper)
+        bg?.post(scanStep)
+        Choreographer.getInstance().postFrameCallback(frameCb)
+    }
+
+    private fun stop() {
+        running = false
+        try { Choreographer.getInstance().removeFrameCallback(frameCb) } catch (e: Throwable) {}
+        bg?.removeCallbacksAndMessages(null)
+        try { thread?.quitSafely() } catch (e: Throwable) {}
+        thread = null; bg = null
+        frames = emptyList()
+        clear()
+    }
+
     fun clear() {
         clearCovers()
         hideButton()
@@ -91,37 +136,62 @@ class ImageBlur(private val svc: AccessibilityService) {
         covers.clear()
     }
 
-    /** প্রতি ~২০০ms-এ GuardService থেকে ডাকা হয় */
-    fun tick(root: AccessibilityNodeInfo?, pkg: String?) {
-        if (!Prefs.imgBlurFeature(svc) || !Prefs.loggedIn(svc) || root == null || pkg == null || skipPkg(pkg)) {
-            clear(); return
+    // ---------- ব্যাকগ্রাউন্ড: ছবি খোঁজা ও অনুসরণ ----------
+    private val scanStep = object : Runnable {
+        override fun run() {
+            if (!running) return
+            var delay = 6L
+            try {
+                val root = svc.rootInActiveWindow
+                val pkg = root?.packageName?.toString()
+                if (root == null || pkg == null) {
+                    tracks.clear(); frames = emptyList(); delay = 100L
+                } else if (skipPkg(pkg)) {
+                    pkgOk = false; tracks.clear(); frames = emptyList(); delay = 200L
+                } else {
+                    pkgOk = true
+                    if (!Prefs.imgBlurOn(svc)) {
+                        tracks.clear(); frames = emptyList(); delay = 150L
+                    } else {
+                        val now = SystemClock.uptimeMillis()
+                        if (tracks.isEmpty() || needFull || now - lastFull > 350) {
+                            discover(root); lastFull = now; needFull = false
+                            if (tracks.isEmpty()) delay = 60L      // ছবি নেই: কম চাপ
+                        } else {
+                            refreshTracks(now)
+                        }
+                        publish(now)
+                    }
+                }
+            } catch (e: Throwable) {}
+            bg?.postDelayed(this, delay)
         }
-        showButton()
-        if (!Prefs.imgBlurOn(svc)) { clearCovers(); return }
+    }
+
+    // পুরো গাছ ঘেঁটে বড় ছবি খোঁজা (প্রতি ~০.৩৫ সেকেন্ডে)
+    private fun discover(root: AccessibilityNodeInfo) {
         val sw = dm.widthPixels
         val sh = dm.heightPixels
-        val cands = ArrayList<Cand>()
+        val found = ArrayList<CandN>()
         val cnt = intArrayOf(0)
         fun walk(n: AccessibilityNodeInfo?, d: Int) {
-            if (n == null || cnt[0] > 900 || d > 45 || cands.size >= 10) return
+            if (n == null || cnt[0] > 800 || d > 45 || found.size >= 10) return
             cnt[0]++
             if (n.isVisibleToUser && !n.isEditable) {
                 val cls = n.className?.toString() ?: ""
                 val desc = n.contentDescription?.toString()?.lowercase() ?: ""
-                // Lite অ্যাপে ছবির নোডে নাম/ক্লাস নাও থাকতে পারে, তাই লেখাহীন বড় "পাতা" (কোনো child নেই) ভিউও ধরা হয়;
+                // Lite অ্যাপে ছবির নোডে নাম/ক্লাস নাও থাকতে পারে, তাই লেখাহীন বড় "পাতা" ভিউও প্রার্থী;
                 // মানুষ-যাচাইয়ে ফাঁকা জায়গা বাদ পড়ে যায়
                 val blankLeaf = n.childCount == 0 && desc.isEmpty() && n.text.isNullOrEmpty() && !n.isScrollable
-                val looksImage = cls.contains("ImageView") || cls.contains("Image") || desc.startsWith("may be an image") ||
-                    desc.contains("image of") || desc.startsWith("photo") || desc.startsWith("ছবি") || blankLeaf
-                if (looksImage) {
+                val imgish = cls.contains("Image") || desc.startsWith("may be an image") || desc.contains("image of") ||
+                    desc.startsWith("photo") || desc.startsWith("ছবি")
+                if (imgish || blankLeaf) {
                     val r = Rect()
                     n.getBoundsInScreen(r)
-                    // পুরো স্ক্রিন/ফিড ঢাকা এড়াতে উচ্চতার সীমা: "লেখাহীন পাতা" ভিউ হলে ৫৫% এর বেশি নয়, ছবির ক্লাস হলে ৮৫%
-                    val maxH = if (cls.contains("Image") || desc.startsWith("may be an image") || desc.contains("image of") ||
-                        desc.startsWith("photo") || desc.startsWith("ছবি")) sh * 85 / 100 else sh * 55 / 100
+                    val maxH = if (imgish) sh * 85 / 100 else sh * 55 / 100
                     if (r.intersect(0, 0, sw, sh) && r.width() >= sw * 35 / 100 && r.height() >= sh * 12 / 100 && r.height() <= maxH) {
                         val key = (n.viewIdResourceName ?: "") + "#" + n.hashCode() + "#" + desc.hashCode()
-                        addCand(cands, Cand(key, r))
+                        addCand(found, CandN(key, r, n))
                         return
                     }
                 }
@@ -129,50 +199,124 @@ class ImageBlur(private val svc: AccessibilityService) {
             for (i in 0 until n.childCount) walk(n.getChild(i), d + 1)
         }
         walk(root, 0)
-
-        val now = System.currentTimeMillis()
-        if (verdicts.size > 250) verdicts.clear()
-        val canAnalyze = Build.VERSION.SDK_INT >= 30
-        val show = ArrayList<Cand>()
-        val pending = ArrayList<Cand>()
-        for (c in cands) {
-            var v = verdicts[c.key]
-            if (v != null && v.retry && now - v.at > 3000) { verdicts.remove(c.key); v = null }   // যাচাই ব্যর্থ হয়েছিল: আবার চেষ্টা
-            when {
-                !canAnalyze -> show.add(c)                       // স্ক্রিনশট নেই: সব ঢাকা
-                v == null -> { show.add(c); pending.add(c) }     // যাচাই বাকি: আপাতত ঢাকা
-                v.person -> show.add(c)                          // মানুষ আছে: ঢাকা থাকবে
-                else -> {}                                       // মানুষ নেই: ঢাকা নেই
-            }
+        val now = SystemClock.uptimeMillis()
+        val old = HashMap<String, Tr>()
+        for (t in tracks) old[t.key] = t
+        tracks.clear()
+        for (c in found) {
+            val t = old[c.key] ?: Tr(c.key, c.node)
+            moveTrack(t, c.rect, now)
+            tracks.add(t)
         }
-        reconcile(show)
-        Diag.imgInfo = "নোড ${cnt[0]}, ছবি-মতো ${cands.size}, ঢাকা ${show.size}, যাচাই বাকি ${pending.size}, মানুষ-রায় ${verdicts.values.count { it.person && !it.retry }}/${verdicts.size}, স্ক্রিনশট ঠিক $shotOk/ব্যর্থ $shotFail"
-        if (pending.isNotEmpty() && !analyzing && now - lastShotAt > 700) analyze(pending)
     }
 
-    private fun addCand(list: ArrayList<Cand>, c: Cand) {
+    private fun addCand(list: ArrayList<CandN>, c: CandN) {
         for (e in list) if (e.rect.contains(c.rect)) return
         list.removeAll { c.rect.contains(it.rect) }
         list.add(c)
     }
 
-    private fun reconcile(show: List<Cand>) {
+    // গাছ না ঘেঁটে শুধু ধরা ছবিগুলোর নোড refresh করে নতুন জায়গা (খুব দ্রুত)
+    private fun refreshTracks(now: Long) {
+        val sw = dm.widthPixels
+        val sh = dm.heightPixels
+        val it = tracks.iterator()
+        val r = Rect()
+        while (it.hasNext()) {
+            val t = it.next()
+            val ok = try { t.node.refresh() && t.node.isVisibleToUser } catch (e: Throwable) { false }
+            if (!ok) { it.remove(); needFull = true; continue }
+            t.node.getBoundsInScreen(r)
+            if (!r.intersect(0, 0, sw, sh) || r.height() < 2) { it.remove(); needFull = true; continue }
+            moveTrack(t, r, now)
+        }
+    }
+
+    private fun moveTrack(t: Tr, r: Rect, now: Long) {
+        if (t.has) {
+            val dt = (now - t.at).coerceAtLeast(1L).toFloat()
+            val nvx = (r.left - t.rect.left) / dt
+            val nvy = (r.top - t.rect.top) / dt
+            t.vx = t.vx * 0.4f + nvx * 0.6f
+            t.vy = t.vy * 0.4f + nvy * 0.6f
+        }
+        t.rect.set(r); t.at = now; t.has = true
+    }
+
+    private fun publish(now: Long) {
+        val canAnalyze = Build.VERSION.SDK_INT >= 30
+        val out = ArrayList<Frm>()
+        val tNow = System.currentTimeMillis()
+        if (verdicts.size > 250) verdicts.clear()
+        for (t in tracks) {
+            var v = verdicts[t.key]
+            if (v != null && v.retry && tNow - v.at > 3000) { verdicts.remove(t.key); v = null }
+            when {
+                !canAnalyze -> out.add(Frm(t.key, Rect(t.rect), t.vx, t.vy, t.at, false))
+                v == null -> out.add(Frm(t.key, Rect(t.rect), t.vx, t.vy, t.at, true))
+                v.person -> out.add(Frm(t.key, Rect(t.rect), t.vx, t.vy, t.at, false))
+                else -> {}
+            }
+        }
+        frames = out
+        if (now - lastInfoAt > 500) {
+            lastInfoAt = now
+            Diag.imgInfo = "ছবি-মতো ${tracks.size}, ঢাকা ${out.size}, যাচাই বাকি ${out.count { it.pending }}, " +
+                "মানুষ-রায় ${verdicts.values.count { it.person && !it.retry }}/${verdicts.size}, স্ক্রিনশট ঠিক $shotOk/ব্যর্থ $shotFail"
+        }
+    }
+
+    // ---------- মূল থ্রেড: প্রতি ফ্রেমে পর্দা বসানো ----------
+    private val frameCb = object : Choreographer.FrameCallback {
+        override fun doFrame(frameTimeNanos: Long) {
+            if (!running) return
+            try { applyFrame() } catch (e: Throwable) {}
+            Choreographer.getInstance().postFrameCallback(this)
+        }
+    }
+
+    private fun applyFrame() {
+        if (!pkgOk) { clearCovers(); hideButton(); return }
+        showButton()
+        if (!Prefs.imgBlurOn(svc)) { clearCovers(); return }
+        val list = frames
+        reconcile(list)
+        val now = System.currentTimeMillis()
+        if (!analyzing && Build.VERSION.SDK_INT >= 30 && now - lastShotAt > 700) {
+            val pend = list.filter { it.pending }
+            if (pend.isNotEmpty()) analyze(pend.map { Cand(it.key, Rect(it.rect)) })
+        }
+    }
+
+    private fun reconcile(list: List<Frm>) {
         val blur = blurSupported()
         var added = false
         val want = HashSet<String>()
-        for (c in show) want.add(c.key)
+        for (f in list) want.add(f.key)
         val it = covers.entries.iterator()
         while (it.hasNext()) {
             val e = it.next()
             if (e.key !in want) { try { wm.removeView(e.value) } catch (x: Throwable) {}; it.remove() }
         }
-        for (c in show) {
-            val r = c.rect
-            val cv = covers[c.key]
+        val tNow = SystemClock.uptimeMillis()
+        val sw = dm.widthPixels
+        val sh = dm.heightPixels
+        for (f in list) {
+            // গতি ধরে সামান্য আগাম অনুমান: ডেটা পুরনো হওয়ার ফাঁক পূরণ করে, তাই পর্দা পোস্টের সাথে লেগে থাকে
+            val dt = (tNow - f.at).coerceIn(0L, 90L) + 18L
+            val r = Rect(f.rect)
+            val dx = (f.vx * dt).toInt().coerceIn(-dp(60), dp(60))
+            val dy = (f.vy * dt).toInt().coerceIn(-dp(60), dp(60))
+            r.offset(dx, dy)
+            if (!r.intersect(0, 0, sw, sh) || r.width() < 2 || r.height() < 2) {
+                covers[f.key]?.let { c -> if (c.alpha != 0f) c.alpha = 0f }
+                continue
+            }
+            val cv = covers[f.key]
             if (cv != null) {
+                if (cv.alpha == 0f && !hiddenForShot) cv.alpha = 1f
                 val lp = cv.layoutParams as WindowManager.LayoutParams
-                if (Math.abs(lp.x - r.left) > 1 || Math.abs(lp.y - r.top) > 1 ||
-                    lp.width != r.width() || lp.height != r.height()) {
+                if (lp.x != r.left || lp.y != r.top || lp.width != r.width() || lp.height != r.height()) {
                     lp.x = r.left; lp.y = r.top; lp.width = r.width(); lp.height = r.height()
                     try { wm.updateViewLayout(cv, lp) } catch (e: Throwable) {}
                 }
@@ -184,7 +328,7 @@ class ImageBlur(private val svc: AccessibilityService) {
                     lp.flags = lp.flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
                     lp.blurBehindRadius = BLUR_R
                 }
-                try { wm.addView(nv, lp); covers[c.key] = nv; added = true } catch (e: Throwable) {}
+                try { wm.addView(nv, lp); covers[f.key] = nv; added = true } catch (e: Throwable) {}
             }
         }
         // নতুন পর্দা সবসময় ওপরে বসে, তাই বাটন তার নিচে ঢাকা পড়ত। পর্দা যোগ হলে বাটন আবার ওপরে বসানো
@@ -197,6 +341,8 @@ class ImageBlur(private val svc: AccessibilityService) {
         try { wm.removeView(b) } catch (e: Throwable) {}
         try { wm.addView(b, lp) } catch (e: Throwable) { btn = null }
     }
+
+    @Volatile private var hiddenForShot = false
 
     private fun setCoverVisible(cv: Cover, visible: Boolean) {
         try {
@@ -215,7 +361,9 @@ class ImageBlur(private val svc: AccessibilityService) {
         lastShotAt = System.currentTimeMillis()
         val batch = pending.sortedByDescending { it.rect.width() * it.rect.height() }.take(4)
         val hidden = batch.mapNotNull { covers[it.key] }
+        hiddenForShot = true
         for (cv in hidden) setCoverVisible(cv, false)
+        fun restore() { hiddenForShot = false; for (cv in hidden) setCoverVisible(cv, true) }
         // কম্পোজিটর ছবিটা দেখাতে এক-দুই ফ্রেম সময় পায়, তারপর স্ক্রিনশট
         ui.postDelayed({
             try {
@@ -228,21 +376,21 @@ class ImageBlur(private val svc: AccessibilityService) {
                             bmp = hw?.copy(Bitmap.Config.ARGB_8888, false)
                             hb.close()
                         } catch (e: Throwable) {}
-                        for (cv in hidden) setCoverVisible(cv, true)      // সাথে সাথে আবার ঢাকা
+                        restore()      // সাথে সাথে আবার ঢাকা
                         if (bmp == null) { failSafe(batch); return }
                         shotOk++
                         detect(bmp, batch)
                     }
                     override fun onFailure(code: Int) {
-                        for (cv in hidden) setCoverVisible(cv, true)
+                        restore()
                         failSafe(batch)
                     }
                 })
             } catch (e: Throwable) {
-                for (cv in hidden) setCoverVisible(cv, true)
+                restore()
                 failSafe(batch)
             }
-        }, 70)
+        }, 50)
     }
 
     // যাচাই করা গেল না: নিরাপদ থাকতে "মানুষ আছে" ধরে ঢেকে রাখা, ~৩ সেকেন্ড পর আবার চেষ্টা
