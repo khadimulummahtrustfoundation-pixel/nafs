@@ -96,20 +96,9 @@ class GuardService : AccessibilityService() {
     private val imgBlur by lazy { ImageBlur(this) }
     private val blurLoop = object : Runnable {
         override fun run() {
-            var next = 220L
-            try {
-                if (!Prefs.imgBlurFeature(this@GuardService) || !Prefs.loggedIn(this@GuardService)) {
-                    imgBlur.clear(); next = 1500L
-                } else {
-                    val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
-                    if (!pm.isInteractive) { imgBlur.clear(); next = 1500L }
-                    else {
-                        val root = rootInActiveWindow
-                        imgBlur.tick(root, root?.packageName?.toString())
-                    }
-                }
-            } catch (e: Throwable) {}
-            handler.postDelayed(this, next)
+            // ImageBlur নিজের ব্যাকগ্রাউন্ড থ্রেড ও ফ্রেম-লুপে কাজ করে; এখানে শুধু চালু/বন্ধ ঠিক রাখা
+            try { imgBlur.poll() } catch (e: Throwable) {}
+            handler.postDelayed(this, 500L)
         }
     }
     private val scanLoop = object : Runnable {
