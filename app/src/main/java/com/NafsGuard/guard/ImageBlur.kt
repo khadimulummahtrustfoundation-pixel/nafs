@@ -556,7 +556,7 @@ class ImageBlur(private val svc: AccessibilityService) {
         override fun onDraw(cv: Canvas) {
             val on = Prefs.imgBlurOn(context)
             val w = width.toFloat(); val h = height.toFloat()
-            bg.color = if (on) Color.argb(200, 21, 101, 192) else Color.argb(170, 60, 60, 60)
+            bg.color = if (on) Color.argb(225, 46, 160, 67) else Color.argb(170, 60, 60, 60)
             cv.drawCircle(w / 2, h / 2, w / 2, bg)
             drawPower(cv, w / 2, h / 2, w * 0.24f, ic)
         }
