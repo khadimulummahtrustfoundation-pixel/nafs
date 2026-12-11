@@ -1,0 +1,1 @@
+Model from github.com/hijam-git/Porda-AI, AGPL-3.0
