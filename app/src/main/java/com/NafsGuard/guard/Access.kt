@@ -31,6 +31,8 @@ object Access {
         Prefs.setYtShorts(c, false)
         Prefs.setMedia(c, false)
         Prefs.setLinkBlock(c, false)
+        Prefs.setForceSafe(c, false)
+        Prefs.setDomainOn(c, false)
         Prefs.setVpnAlways(c, false)
         Prefs.clearLock(c)
         Prefs.setUnlock(c, false)

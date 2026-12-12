@@ -182,6 +182,18 @@ object Prefs {
     fun lockStart(c: Context) = sp(c).getLong("lockStart", 0L)
     fun clearLock(c: Context) = sp(c).edit().putBoolean("lockOn", false).apply()
 
+    // ---- জোর করে SafeSearch ও নিজের ব্লক ডোমেইন ----
+    fun forceSafe(c: Context) = sp(c).getBoolean("forceSafe", false)
+    fun setForceSafe(c: Context, v: Boolean) = sp(c).edit().putBoolean("forceSafe", v).apply()
+    fun domainOn(c: Context) = sp(c).getBoolean("domainOn", false)
+    fun setDomainOn(c: Context, v: Boolean) = sp(c).edit().putBoolean("domainOn", v).apply()
+    fun domains(c: Context): Set<String> = sp(c).getStringSet("domains", emptySet())!!.toSet()
+    fun addDomain(c: Context, d: String) = sp(c).edit().putStringSet("domains", domains(c) + d).apply()
+    fun removeDomain(c: Context, d: String) = sp(c).edit().putStringSet("domains", domains(c) - d).apply()
+
+    /** DNS VPN চালু রাখা দরকার কি না */
+    fun needVpn(c: Context) = safe(c) || linkBlock(c) || forceSafe(c) || (domainOn(c) && domains(c).isNotEmpty())
+
     fun safe(c: Context) = sp(c).getBoolean("safe", false)
     fun setSafe(c: Context, v: Boolean) = sp(c).edit().putBoolean("safe", v).apply()
 

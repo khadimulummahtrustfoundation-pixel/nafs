@@ -384,13 +384,13 @@ class GuardService : AccessibilityService() {
         if (p.contains("systemui") || p.contains("inputmethod") || p.contains("keyboard")) return
         bankPaused = false
         Finance.paused = false
-        if (Prefs.loggedIn(this) && (Prefs.safe(this) || Prefs.linkBlock(this)) && VpnService.prepare(this) == null) {
+        if (Prefs.loggedIn(this) && Prefs.needVpn(this) && VpnService.prepare(this) == null) {
             try { DnsVpnService.start(this) } catch (e: Exception) {}
         }
     }
     private fun vpnWatch() {
         if (Finance.paused) return
-        if (!Prefs.loggedIn(this) || !(Prefs.safe(this) || Prefs.linkBlock(this)) || DnsVpnService.active) return
+        if (!Prefs.loggedIn(this) || !Prefs.needVpn(this) || DnsVpnService.active) return
         val now = System.currentTimeMillis()
         if (now - lastVpnTry < 5000) return
         lastVpnTry = now
@@ -486,7 +486,7 @@ class GuardService : AccessibilityService() {
     }
     override fun onServiceConnected() {
         super.onServiceConnected()
-        if (Prefs.loggedIn(this) && (Prefs.safe(this) || Prefs.linkBlock(this)) && !DnsVpnService.active &&
+        if (Prefs.loggedIn(this) && Prefs.needVpn(this) && !DnsVpnService.active &&
             VpnService.prepare(this) == null) {
             try { DnsVpnService.start(this) } catch (e: Exception) {}
         }

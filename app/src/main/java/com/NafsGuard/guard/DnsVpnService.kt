@@ -483,6 +483,23 @@ class DnsVpnService : VpnService() {
         return null
     }
 
+    // ---------- জোর করে SafeSearch ----------
+    private val safeIps = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, List<ByteArray>>>()
+
+    private fun safeReply(query: ByteArray, target: DomainBlock.Safe): ByteArray? {
+        // শুধু A রেকর্ডে IP দিই; AAAA/HTTPS-এ খালি উত্তর, যাতে সাধারণ সার্ভারে যাওয়ার পথ না থাকে
+        if (DomainBlock.qtype(query) != 1) return DomainBlock.answer(query, emptyList())
+        val now = System.currentTimeMillis()
+        var ips = safeIps[target.host]?.takeIf { now - it.first < 10 * 60_000L }?.second
+        if (ips == null) {
+            val r = try { upstream(buildAQuery(target.host)) } catch (e: Exception) { null }
+            val found = if (r != null) parseA(r).map { it.address }.filter { a -> a.any { it.toInt() != 0 } } else emptyList()
+            if (found.isNotEmpty()) { ips = found.take(4); safeIps[target.host] = now to ips }
+        }
+        if (ips == null) ips = target.fallback?.let { listOf(InetAddress.getByName(it).address) } ?: return null
+        return DomainBlock.answer(query, ips)
+    }
+
     private fun resolve(query: ByteArray, clientIp: ByteArray, clientPort: Int, out: FileOutputStream) {
         try {
             val host = qname(query)
@@ -490,6 +507,25 @@ class DnsVpnService : VpnService() {
                 val r = errReply(query, 3)
                 writeResponse(r, r.size, clientIp, clientPort, out)
                 return
+            }
+            if (host != null && Prefs.domainOn(this) && DomainBlock.matches(host, Prefs.domains(this))) {
+                val r = errReply(query, 3)
+                writeResponse(r, r.size, clientIp, clientPort, out)
+                return
+            }
+            if (host != null && Prefs.forceSafe(this)) {
+                // Firefox-কে নিজস্ব DoH চালু না করতে বলার সংকেত
+                if (host.equals("use-application-dns.net", true)) {
+                    val r = errReply(query, 3)
+                    writeResponse(r, r.size, clientIp, clientPort, out)
+                    return
+                }
+                val target = DomainBlock.safeTarget(host)
+                if (target != null) {
+                    val r = safeReply(query, target) ?: errReply(query, 2)
+                    writeResponse(r, r.size, clientIp, clientPort, out)
+                    return
+                }
             }
             val r = upstream(query)
             if (r != null) {

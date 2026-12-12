@@ -24,7 +24,6 @@ class MoreActivity : Activity() {
         const val STEPS = "steps"
         const val MOSQUE = "mosque"
         const val NAMES = "names"
-        const val CALENDAR = "calendar"
     }
 
     private val ticker = Handler(Looper.getMainLooper())
@@ -95,7 +94,6 @@ class MoreActivity : Activity() {
             STEPS -> if (bn) "পদক্ষেপ গণনা" else "Step Counter"
             MOSQUE -> if (bn) "মসজিদ ফাইন্ডার" else "Mosque Finder"
             NAMES -> if (bn) "আল্লাহর ৯৯ নাম" else "99 Names of Allah"
-            CALENDAR -> if (bn) "ইসলামিক ক্যালেন্ডার" else "Islamic Calendar"
             else -> if (bn) "নামাজের সময়সূচি" else "Prayer Times"
         }
 
@@ -123,7 +121,6 @@ class MoreActivity : Activity() {
             STEPS -> Tools.stepsPage(this) { build() }
             MOSQUE -> MosqueFinder.page(this) { build() }
             NAMES -> Names.page(this)
-            CALENDAR -> CalendarPage.page(this) { build() }
             else -> Jholok.prayerPage(this) { build() }
         })
 

@@ -167,7 +167,7 @@ class MainActivity : Activity() {
     }
 
     private fun ensureSafe() {
-        if ((Prefs.safe(this) || Prefs.linkBlock(this)) && !DnsVpnService.active && VpnService.prepare(this) == null) {
+        if (Prefs.needVpn(this) && !DnsVpnService.active && VpnService.prepare(this) == null) {
             try { DnsVpnService.start(this) } catch (e: Exception) {}
             refreshLater()
         }
@@ -186,6 +186,25 @@ class MainActivity : Activity() {
     }
 
     private var pendingLink = false
+    private var pendingVpn: (() -> Unit)? = null
+
+    /** VPN অনুমতি নিয়ে (দরকার হলে) সেটিং চালু করা */
+    private fun withVpn(apply: () -> Unit) {
+        if (VpnService.prepare(this) == null) {
+            apply()
+            try { DnsVpnService.start(this) } catch (e: Exception) {}
+            build()
+            refreshLater()
+            return
+        }
+        pendingLink = false
+        pendingVpn = apply
+        enableSafe()
+    }
+
+    private fun stopVpnIfUnused() {
+        if (!Prefs.needVpn(this)) { try { DnsVpnService.stop(this) } catch (e: Exception) {} }
+    }
 
     private fun enableLinkBlock() {
         // VPN অনুমতি আগে থেকেই থাকলে (যেমন সেইফ সার্চ চালু) সরাসরি চালু করে সাথে সাথে স্ক্রিন আপডেট
@@ -197,6 +216,7 @@ class MainActivity : Activity() {
             refreshLater()
             return
         }
+        pendingVpn = null
         pendingLink = true
         enableSafe()
     }
@@ -214,12 +234,15 @@ class MainActivity : Activity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == REQ_VPN) {
             if (resultCode == RESULT_OK) startSafe()
-            else { pendingLink = false; toast("VPN অনুমতি না দিলে এটা চালু হবে না") }
+            else { pendingLink = false; pendingVpn = null; toast("VPN অনুমতি না দিলে এটা চালু হবে না") }
         }
     }
 
     private fun startSafe() {
-        if (pendingLink) { pendingLink = false; Prefs.setLinkBlock(this, true) } else Prefs.setSafe(this, true)
+        val extra = pendingVpn
+        pendingVpn = null
+        if (extra != null) extra()
+        else if (pendingLink) { pendingLink = false; Prefs.setLinkBlock(this, true) } else Prefs.setSafe(this, true)
         DnsVpnService.start(this)
         build()
         refreshLater()
@@ -308,7 +331,7 @@ class MainActivity : Activity() {
 
         // ফিচারগুলো ৫টি ট্যাবে ভাগ করা: সুরক্ষা | ব্লক | শব্দ | লক | ঝলক
         val tabNames = listOf("সুরক্ষা", "ব্লক", "শব্দ", "লক", "আরও", "ইবাদত")
-        val tabIcons = listOf("shield", "block", "edit", "lock", "sparkle", "mosque")
+        val tabIcons = listOf("shield", "block", "edit", "lock", "sparkle", "moon")
         val pages = List(tabNames.size) { LinearLayout(c).apply { orientation = LinearLayout.VERTICAL } }
         // ৬টি ট্যাব দুই ঘরে (প্রতিটির নিজস্ব বর্ডার): উপরের ঘরে ৩টি, নিচের ঘরে ৩টি
         fun tabBox(top: Int) = LinearLayout(c).apply {
@@ -352,6 +375,7 @@ class MainActivity : Activity() {
         setup.addView(Ui.toggleRow(c, "search", "সেইফ সার্চ", "অনুপযুক্ত ফলাফল ফিল্টার করে", safe) {
             when {
                 !safe -> {
+                    pendingVpn = null; pendingLink = false
                     if (VpnService.prepare(c) == null) {
                         Prefs.setSafe(c, true)
                         try { DnsVpnService.start(c) } catch (e: Exception) {}
@@ -359,7 +383,7 @@ class MainActivity : Activity() {
                     } else enableSafe()
                 }
                 locked -> toast("লক চালু থাকায় সেইফ সার্চ বন্ধ করা যাবে না")
-                else -> { Prefs.setSafe(c, false); if (!Prefs.linkBlock(c)) DnsVpnService.stop(c); refreshLater() }
+                else -> { Prefs.setSafe(c, false); if (!Prefs.needVpn(c)) DnsVpnService.stop(c); refreshLater() }
             }
         })
         if (!safe) setup.addView(Ui.note(c, "সুইচে চাপলে Android একবার VPN অনুমতি চাইবে, OK দিন। এটা শুধু নিরাপদ DNS-এর জন্য, আপনার ইন্টারনেট স্পিড বা ডেটা বদলায় না।"))
@@ -439,6 +463,49 @@ class MainActivity : Activity() {
         if (lOn && !a11y) lc.addView(Ui.note(c, "ক্লিক ও কপি ব্লক কাজ করতে ওপরের \"গার্ড\" চালু থাকতে হবে।", true))
         lc.addView(Ui.note(c, if (lOn) "চালু করা সুইচ শুধু অ্যাডমিন বন্ধ করতে পারবেন।" else "চালু করলে এই তিন সাইটের লিংক ব্রাউজারে খুলবে না, ক্লিক করলে ব্লক হবে, আর কপি বা পেস্ট করা যাবে না। এটা শুধু আপনার ফোনেই চালু হবে।"))
         pages[1].addView(lc)
+
+        // জোর করে SafeSearch
+        val fsOn = Prefs.forceSafe(c)
+        val fc = Ui.dcard(c)
+        fc.addView(Ui.sectionHeader(c, "search", "জোর করে SafeSearch"))
+        fc.addView(Ui.toggleRow(c, "search", "SafeSearch বাধ্যতামূলক", "Google, YouTube, Bing ও DuckDuckGo", fsOn) {
+            when {
+                !fsOn -> withVpn { Prefs.setForceSafe(c, true) }
+                locked -> toast("লক চালু থাকায় SafeSearch বন্ধ করা যাবে না")
+                else -> { Prefs.setForceSafe(c, false); stopVpnIfUnused(); build() }
+            }
+        })
+        fc.addView(Ui.note(c, "চালু করলে ফোন থেকে SafeSearch বা YouTube Restricted Mode বন্ধ করা যাবে না। কাজ শুরু হতে ব্রাউজার বা অ্যাপ একবার বন্ধ করে খুলুন।"))
+        pages[1].addView(fc)
+
+        // নিজের ব্লক ডোমেইন
+        val domOn = Prefs.domainOn(c)
+        val domains = Prefs.domains(c).sorted()
+        val dm = Ui.dcard(c)
+        dm.addView(Ui.sectionHeader(c, "block", "নিজের ব্লক ডোমেইন", "${bn(domains.size)}টি"))
+        dm.addView(Ui.toggleRow(c, "block", "ডোমেইন ব্লক", "যেকোনো ব্রাউজার ও অ্যাপে সাইট আটকায়", domOn) {
+            when {
+                !domOn -> withVpn { Prefs.setDomainOn(c, true) }
+                locked -> toast("লক চালু থাকায় ডোমেইন ব্লক বন্ধ করা যাবে না")
+                else -> { Prefs.setDomainOn(c, false); stopVpnIfUnused(); build() }
+            }
+        })
+        val domInput = Ui.dedit(c, "যেমন: tiktok.com").apply {
+            isSingleLine = true
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+        }
+        dm.addView(domInput)
+        dm.addView(Ui.iconButton(c, "add", "ডোমেইন ব্লক করুন") {
+            val d = DomainBlock.normalize(domInput.text.toString())
+            if (d == null) { toast("সঠিক ডোমেইন দিন, যেমন tiktok.com"); return@iconButton }
+            withVpn { Prefs.addDomain(c, d); Prefs.setDomainOn(c, true) }
+        })
+        for ((idx, d) in domains.withIndex()) {
+            if (idx > 0) dm.addView(Ui.divider(c))
+            dm.addView(Ui.wordRow(c, Ui.tile(c, "block", 34), d, !locked) { Prefs.removeDomain(c, d); stopVpnIfUnused(); build() })
+        }
+        if (locked) dm.addView(Ui.note(c, "লক চালু থাকায় ডোমেইন মুছা যাবে না (যোগ করা যাবে)।"))
+        pages[1].addView(dm)
 
         val bOn = Prefs.imgBlurFeature(c)
         val bc = Ui.dcard(c)
