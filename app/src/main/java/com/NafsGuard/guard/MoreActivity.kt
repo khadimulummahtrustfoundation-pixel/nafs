@@ -20,6 +20,8 @@ class MoreActivity : Activity() {
         const val EXTRA = "page"
         const val PRAYER = "prayer"
         const val WATER = "water"
+        const val QIBLA = "qibla"
+        const val STEPS = "steps"
     }
 
     private val ticker = Handler(Looper.getMainLooper())
@@ -48,14 +50,17 @@ class MoreActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        Session.keep = false
         if (Access.enforceExpiry(this) || !Prefs.loggedIn(this) || !Session.unlocked) { finish(); return }
         build()
         ticker.removeCallbacksAndMessages(null)
         if (which == PRAYER) ticker.postDelayed(tickRun, 1000)   // লাইভ কাউন্টডাউন
+        if (which == QIBLA || which == STEPS) Tools.start(this, which)
     }
 
     override fun onPause() {
         ticker.removeCallbacksAndMessages(null)
+        Tools.stop()
         super.onPause()
     }
 
@@ -74,8 +79,12 @@ class MoreActivity : Activity() {
     private fun build() {
         val c: Context = this
         val bn = Prefs.language(c) != "en"
-        val title = if (which == WATER) (if (bn) "পানি খাওয়ার রিমাইন্ডার" else "Water Reminder")
-                    else (if (bn) "নামাজের সময়সূচি" else "Prayer Times")
+        val title = when (which) {
+            WATER -> if (bn) "পানি খাওয়ার রিমাইন্ডার" else "Water Reminder"
+            QIBLA -> if (bn) "কিবলা ফাইন্ডার" else "Qibla Finder"
+            STEPS -> if (bn) "পদক্ষেপ গণনা" else "Step Counter"
+            else -> if (bn) "নামাজের সময়সূচি" else "Prayer Times"
+        }
 
         val root = LinearLayout(c).apply {
             orientation = LinearLayout.VERTICAL
@@ -95,7 +104,12 @@ class MoreActivity : Activity() {
         top.addView(android.view.View(c), LinearLayout.LayoutParams(Ui.dp(c, 44), Ui.dp(c, 44)))
         root.addView(top)
 
-        root.addView(if (which == WATER) Jholok.waterPage(this) { build() } else Jholok.prayerPage(this) { build() })
+        root.addView(when (which) {
+            WATER -> Jholok.waterPage(this) { build() }
+            QIBLA -> Tools.qiblaPage(this) { build() }
+            STEPS -> Tools.stepsPage(this) { build() }
+            else -> Jholok.prayerPage(this) { build() }
+        })
 
         val sv = scroll
         if (sv == null) {
