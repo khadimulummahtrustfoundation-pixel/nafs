@@ -1,4 +1,4 @@
-package com.NafsGuard.guard
+Package com.NafsGuard.guard
 
 import android.app.Activity
 import android.app.Dialog
@@ -39,7 +39,7 @@ object Jholok {
     private val MONTHS_BN = arrayOf("জানুয়ারি", "ফেব্রুয়ারি", "মার্চ", "এপ্রিল", "মে", "জুন", "জুলাই", "আগস্ট", "সেপ্টেম্বর", "অক্টোবর", "নভেম্বর", "ডিসেম্বর")
     private val MONTHS_EN = arrayOf("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
 
-    /** "আরও" ট্যাব: ৩টি মেনু; প্রতিটিতে চাপ দিলে আলাদা পেজে খোলে */
+    /** "আরও" ট্যাব: ৫টি মেনু; প্রতিটিতে চাপ দিলে আলাদা পেজে খোলে */
     fun page(a: Activity, rebuild: () -> Unit): LinearLayout {
         val c: Context = a
         try { Reminders.scheduleAll(c) } catch (e: Throwable) {}
@@ -56,6 +56,12 @@ object Jholok {
         card.addView(Ui.divider(c))
         card.addView(menuRow(c, "drop", tr(c, "পানি খাওয়ার রিমাইন্ডার", "Water Reminder"),
             tr(c, "আদর্শ চার্ট অনুযায়ী মনে করিয়ে দেবে", "Reminds you following an ideal chart")) { openPage(a, MoreActivity.WATER) })
+        card.addView(Ui.divider(c))
+        card.addView(menuRow(c, "compass", tr(c, "কিবলা ফাইন্ডার", "Qibla Finder"),
+            tr(c, "কম্পাসে কিবলার দিক দেখুন", "Find the Qibla direction with a compass")) { openPage(a, MoreActivity.QIBLA) })
+        card.addView(Ui.divider(c))
+        card.addView(menuRow(c, "steps", tr(c, "পদক্ষেপ গণনা", "Step Counter"),
+            tr(c, "আজ কত পা হাঁটলেন", "See how many steps you walked today")) { openPage(a, MoreActivity.STEPS) })
         root.addView(card)
         return root
     }
