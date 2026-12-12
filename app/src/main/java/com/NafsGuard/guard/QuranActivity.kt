@@ -1,4 +1,4 @@
-package com.NafsGuard.guard
+Package com.NafsGuard.guard
 
 import android.app.Activity
 import android.content.Context
@@ -110,6 +110,11 @@ class QuranActivity : Activity() {
         web.loadUrl(home)
     }
 
+    override fun onStart() {
+        super.onStart()
+        Session.started++
+    }
+
     override fun onResume() {
         super.onResume()
         // হোমে গিয়ে ফিরলে সেশন শেষ হয়ে গেলে আগের মতো লগইন/পিনে ফেরত যাওয়া
@@ -118,7 +123,8 @@ class QuranActivity : Activity() {
 
     override fun onStop() {
         super.onStop()
-        if (!isFinishing && !isChangingConfigurations) Session.unlocked = false
+        Session.started = maxOf(0, Session.started - 1)
+        if (!Session.keep && Session.started == 0 && !isFinishing && !isChangingConfigurations) Session.unlocked = false
     }
 
     @Deprecated("Deprecated in Java")
