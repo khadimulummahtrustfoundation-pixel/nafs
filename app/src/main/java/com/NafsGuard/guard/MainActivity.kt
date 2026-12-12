@@ -1,4 +1,4 @@
-package com.NafsGuard.guard
+Package com.NafsGuard.guard
 
 import android.app.Activity
 import android.app.AlertDialog
@@ -53,6 +53,11 @@ class MainActivity : Activity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        Session.started++
+    }
+
     override fun onResume() {
         super.onResume()
         Session.keep = false
@@ -84,7 +89,8 @@ class MainActivity : Activity() {
     override fun onStop() {
         expiryTick.removeCallbacksAndMessages(null)
         super.onStop()
-        if (!Session.keep) Session.unlocked = false
+        Session.started = maxOf(0, Session.started - 1)
+        if (!Session.keep && Session.started == 0) Session.unlocked = false
         Remote.onChange = null
         Update.onFound = null
     }
