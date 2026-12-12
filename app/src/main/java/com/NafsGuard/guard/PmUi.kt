@@ -1,4 +1,4 @@
-package com.NafsGuard.guard
+Package com.NafsGuard.guard
 
 import android.animation.ValueAnimator
 import android.content.Context
@@ -211,6 +211,15 @@ object PmUi {
             }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { if (i > 0) marginStart = dp(c, 8) })
         }
         addView(row)
+        // পেজ নতুন করে আঁকা হলে স্ক্রল শুরুতে ফিরে যায়; তাই নির্বাচিত চিপটিকে মাঝখানে এনে দেখানো হয়
+        addOnLayoutChangeListener(object : View.OnLayoutChangeListener {
+            override fun onLayoutChange(v: View, l: Int, t: Int, r: Int, b: Int, oldL: Int, oldT: Int, oldR: Int, oldB: Int) {
+                val chip = row.getChildAt(selected) ?: return
+                if (width == 0 || chip.width == 0) return
+                removeOnLayoutChangeListener(this)
+                scrollTo((chip.left + chip.width / 2 - width / 2).coerceAtLeast(0), 0)
+            }
+        })
     }
 
     /** আরবি লেখা: ডান থেকে বামে, বড় ও পরিষ্কার */
