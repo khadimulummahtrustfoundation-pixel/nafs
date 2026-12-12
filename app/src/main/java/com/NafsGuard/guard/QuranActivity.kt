@@ -59,7 +59,7 @@ class QuranActivity : Activity() {
             background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Ui.CARD); setStroke(Ui.dp(c, 1), Ui.CARD_STROKE) }
             setOnClickListener { onClick() }
         }
-        top.addView(circle("back", 180f) { finish() }, LinearLayout.LayoutParams(Ui.dp(c, 44), Ui.dp(c, 44)))
+        top.addView(circle("back", 180f) { LastPage.clear(this@QuranActivity); finish() }, LinearLayout.LayoutParams(Ui.dp(c, 44), Ui.dp(c, 44)))
         top.addView(TextView(c).apply {
             text = if (bn) "কুরআন" else "Quran"; textSize = 19f; setTextColor(Ui.NEON); typeface = Ui.tf(c, true); gravity = Gravity.CENTER
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
@@ -118,7 +118,7 @@ class QuranActivity : Activity() {
     override fun onResume() {
         super.onResume()
         // হোমে গিয়ে ফিরলে সেশন শেষ হয়ে গেলে আগের মতো লগইন/পিনে ফেরত যাওয়া
-        if (!Session.unlocked) finish()
+        if (!Session.unlocked) finish() else LastPage.set(this, "quran")
     }
 
     override fun onStop() {
@@ -129,7 +129,7 @@ class QuranActivity : Activity() {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        if (::web.isInitialized && web.canGoBack()) web.goBack() else super.onBackPressed()
+        if (::web.isInitialized && web.canGoBack()) web.goBack() else { LastPage.clear(this); super.onBackPressed() }
     }
 
     override fun onDestroy() {
