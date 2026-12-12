@@ -19,14 +19,14 @@ import android.view.View
 import android.view.WindowManager
 
 /**
- * পুরো স্ক্রিন ব্লার (কোনো AI/মানুষ শনাক্ত নেই, স্ক্রিনশট নেই)।
+ * পুরো স্ক্রিন গ্লাসি ব্লার (কোনো AI/মানুষ শনাক্ত নেই, স্ক্রিনশট নেই)।
  *
- *  • ভাসমান ⏻ বাটনে এক চাপ: পুরো স্ক্রিন ব্লার চালু/বন্ধ।
- *  • চালু করলে বা বাটন চেপে ধরলে পাশে ভলিউমের মতো একটা দাগ (স্লাইডার) আসে।
- *    আঙুল ওপরে টানলে ঘন, নিচে টানলে হালকা; এক টানেই হালকা থেকে পুরো ঘন করা যায়।
- *    একদম নিচে নামালে ব্লার বন্ধ (ভলিউম শূন্যের মতো)।
- *  • ব্লারের পর্দা ছোঁয়া আটকায় না, তাই ফোন স্বাভাবিকভাবে চালানো যায়।
- *  • Android 12+ এ আসল ব্লার, পুরনো ফোনে ঘনত্ব অনুযায়ী দুধ-কাঁচের পর্দা।
+ *  • ভাসমান ⏻ বাটন প্রথমে বন্ধ। প্রথমবার চাপলে ব্লার চালু হয় এবং আড়াআড়ি (horizontal) ভলিউম ট্রে আসে।
+ *  • একবার ঘনত্ব সেট হয়ে গেলে পরের বারগুলোতে চাপলে শুধু চালু/বন্ধ হয়, ট্রে আর আসে না।
+ *  • ঘনত্ব বদলাতে চাইলে বাটন জোরে চেপে ধরুন (long press), ট্রে আসবে: ডানে টানলে ঘন, বামে টানলে হালকা।
+ *    একদম বামে (০%) নামালে ব্লার বন্ধ।
+ *  • পর্দায় কাঁচের মতো ঝিলিক (sheen), ওপরের আলো ও কিনারার চকচকে রেখা আছে।
+ *  • ব্লারের পর্দা ছোঁয়া আটকায় না। Android 12+ এ আসল ব্লার, পুরনো ফোনে ঘনত্ব অনুযায়ী দুধ-কাঁচ।
  */
 class ImageBlur(private val svc: AccessibilityService) {
     private val wm = svc.getSystemService(Context.WINDOW_SERVICE) as WindowManager
@@ -157,13 +157,14 @@ class ImageBlur(private val svc: AccessibilityService) {
         } else {
             if (level() == 0) Prefs.setImgBlurLevel(svc, 50)
             Prefs.setFullBlurOn(svc, true)
-            showSlider()
+            // ট্রে শুধু প্রথমবার আসে; এরপর বাটন চেপে ধরলে আসবে
+            if (!Prefs.blurTraySeen(svc)) { Prefs.setBlurTraySeen(svc, true); showSlider() }
         }
         applyVeil()
         btn?.invalidate()
     }
 
-    // ---------- ভলিউমের মতো ঘনত্বের স্লাইডার ----------
+    // ---------- আড়াআড়ি ভলিউম ট্রে ----------
     private val autoHide = Runnable { hideSlider() }
 
     private fun showSlider() {
@@ -171,28 +172,31 @@ class ImageBlur(private val svc: AccessibilityService) {
             val s = LevelSlider(svc, dm.density, { level() }) { lv, done ->
                 Prefs.setImgBlurLevel(svc, lv)
                 Prefs.setFullBlurOn(svc, lv > 0)
+                Prefs.setBlurTraySeen(svc, true)
                 applyVeil()
                 btn?.invalidate()
                 ui.removeCallbacks(autoHide)
                 if (done) ui.postDelayed(autoHide, 2500)
             }
-            val lp = baseParams(dp(52), dp(220), true)
+            val lp = baseParams(dp(260), dp(54), true)
             try { wm.addView(s, lp); slider = s } catch (e: Throwable) { return }
             placeSlider()
         }
         slider?.invalidate()
         ui.removeCallbacks(autoHide)
-        ui.postDelayed(autoHide, 3000)
+        ui.postDelayed(autoHide, 3500)
     }
 
-    // বাটনের পাশে বসানো: বাটন ডানদিকে থাকলে স্লাইডার তার বামে, নাহলে ডানে
+    // বাটনের নিচে (জায়গা না থাকলে ওপরে), স্ক্রিনের ভেতরে আটকে রাখা
     private fun placeSlider() {
         val s = slider ?: return
         val b = btnLp ?: return
         val lp = s.layoutParams as? WindowManager.LayoutParams ?: return
         val size = dp(46)
-        lp.x = if (b.x + size / 2 > dm.widthPixels / 2) b.x - lp.width - dp(6) else b.x + size + dp(6)
-        lp.y = (b.y + size / 2 - lp.height / 2).coerceIn(0, (dm.heightPixels - lp.height).coerceAtLeast(0))
+        val cx = b.x + size / 2
+        lp.x = (cx - lp.width / 2).coerceIn(dp(4), (dm.widthPixels - lp.width - dp(4)).coerceAtLeast(dp(4)))
+        val below = b.y + size + dp(8)
+        lp.y = if (below + lp.height <= dm.heightPixels - dp(8)) below else (b.y - lp.height - dp(8)).coerceAtLeast(0)
         try { wm.updateViewLayout(s, lp) } catch (e: Throwable) {}
     }
 
@@ -203,21 +207,57 @@ class ImageBlur(private val svc: AccessibilityService) {
         slider = null
     }
 
-    // ---------- পর্দা: ঘনত্ব যত বেশি, তত ঘোলা/ঘন ----------
+    // ---------- গ্লাসি পর্দা: ঘনত্ব যত বেশি, তত ঘোলা; সাথে কাঁচের ঝিলিক ----------
     private class Veil(c: Context) : View(c) {
+        private val d = c.resources.displayMetrics.density
         private var lv = 50
         private var realBlur = false
-        private val p = Paint()
+        private val tint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val sheen = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val topGlow = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val bottomShade = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+        private val edgeR = RectF()
+
         fun set(level: Int, blur: Boolean) {
             if (level != lv || blur != realBlur) { lv = level; realBlur = blur; invalidate() }
         }
+
+        override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
+            super.onSizeChanged(w, h, ow, oh)
+            val fw = w.toFloat(); val fh = h.toFloat()
+            // ফ্রস্টেড কাঁচের মূল রং (স্বচ্ছতা onDraw-তে paint.alpha দিয়ে)
+            tint.shader = LinearGradient(0f, 0f, fw * 0.45f, fh,
+                Color.rgb(246, 249, 253), Color.rgb(208, 216, 228), Shader.TileMode.CLAMP)
+            // কোণাকুনি ঝিলিক: ওপর-বাম দিকে উজ্জ্বল, মাঝখানে একটা সরু চকচকে রেখা
+            sheen.shader = LinearGradient(0f, 0f, fw, fh,
+                intArrayOf(Color.argb(190, 255, 255, 255), Color.argb(70, 255, 255, 255), Color.argb(0, 255, 255, 255),
+                    Color.argb(0, 255, 255, 255), Color.argb(120, 255, 255, 255), Color.argb(0, 255, 255, 255)),
+                floatArrayOf(0f, 0.20f, 0.42f, 0.58f, 0.66f, 0.76f), Shader.TileMode.CLAMP)
+            // ওপরের কিনারায় আলোর ছটা
+            topGlow.shader = LinearGradient(0f, 0f, 0f, fh * 0.14f,
+                Color.argb(200, 255, 255, 255), Color.argb(0, 255, 255, 255), Shader.TileMode.CLAMP)
+            // নিচে হালকা ছায়া, গভীরতার জন্য
+            bottomShade.shader = LinearGradient(0f, fh, 0f, fh * 0.80f,
+                Color.argb(70, 30, 40, 60), Color.argb(0, 30, 40, 60), Shader.TileMode.CLAMP)
+            edge.strokeWidth = 1.6f * d
+            edge.shader = LinearGradient(0f, 0f, fw, fh,
+                Color.argb(230, 255, 255, 255), Color.argb(60, 255, 255, 255), Shader.TileMode.CLAMP)
+            edgeR.set(edge.strokeWidth / 2, edge.strokeWidth / 2, fw - edge.strokeWidth / 2, fh - edge.strokeWidth / 2)
+        }
+
         override fun onDraw(cv: Canvas) {
             val w = width.toFloat(); val h = height.toFloat()
-            // আসল ব্লারের ওপর হালকা সাদাটে আস্তরণ; পুরনো ফোনে আস্তরণই সব কাজ করে, তাই বেশি ঘন
-            val a = if (realBlur) 5 + lv * 160 / 100 else 10 + lv * 243 / 100      // ১%: প্রায় স্বচ্ছ (লেখা পড়া যায়), ১০০%: ১৬৫ / ২৫৩
-            p.shader = LinearGradient(0f, 0f, w * 0.4f, h,
-                Color.argb(a.coerceIn(0, 255), 240, 243, 247), Color.argb(a.coerceIn(0, 255), 214, 220, 228), Shader.TileMode.CLAMP)
-            cv.drawRect(0f, 0f, w, h, p)
+            // আসল ব্লারের ওপর হালকা আস্তরণ; পুরনো ফোনে আস্তরণই ঘোলা করে, তাই বেশি ঘন
+            val a = if (realBlur) 5 + lv * 160 / 100 else 10 + lv * 243 / 100
+            tint.alpha = a.coerceIn(0, 255)
+            cv.drawRect(0f, 0f, w, h, tint)
+            // গ্লস: হালকা মানেও সামান্য ঝিলিক থাকে, ঘন করলে আরও উজ্জ্বল
+            val g = (30 + lv * 1.5f).toInt().coerceIn(0, 190)
+            sheen.alpha = g; cv.drawRect(0f, 0f, w, h, sheen)
+            topGlow.alpha = (g * 0.9f).toInt().coerceIn(0, 255); cv.drawRect(0f, 0f, w, h * 0.14f, topGlow)
+            bottomShade.alpha = (40 + lv).coerceIn(0, 140); cv.drawRect(0f, h * 0.80f, w, h, bottomShade)
+            edge.alpha = (90 + lv * 1.5f).toInt().coerceIn(0, 240); cv.drawRect(edgeR, edge)
         }
     }
 
@@ -242,7 +282,7 @@ class ImageBlur(private val svc: AccessibilityService) {
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     lastX = e.rawX; lastY = e.rawY; moved = 0f; longFired = false
-                    postDelayed(longRun, 450)
+                    postDelayed(longRun, 400)
                 }
                 MotionEvent.ACTION_MOVE -> {
                     val dx = e.rawX - lastX; val dy = e.rawY - lastY
@@ -260,31 +300,34 @@ class ImageBlur(private val svc: AccessibilityService) {
         }
     }
 
-    /** ভলিউমের মতো খাড়া দাগ: যেখানে ছোঁবেন সেই ঘনত্ব, টেনে এক টানে ০ থেকে ১০০% */
+    /** আড়াআড়ি ভলিউম ট্রে: বামে হালকা, ডানে ঘন। ট্রেতে যেখানে ছোঁবেন বা টানবেন সেই ঘনত্ব বসবে */
     private class LevelSlider(
         c: Context, private val d: Float, private val get: () -> Int,
         private val onChange: (Int, Boolean) -> Unit
     ) : View(c) {
-        private val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(215, 32, 36, 42) }
+        private val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(225, 28, 32, 40) }
+        private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.2f * d; color = Color.argb(110, 255, 255, 255) }
         private val track = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(90, 255, 255, 255) }
-        private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(46, 160, 67) }
-        private val txt = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textAlign = Paint.Align.CENTER; textSize = 12f * d; isFakeBoldText = true }
+        private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(120, 200, 255) }
+        private val txt = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textAlign = Paint.Align.CENTER; textSize = 12.5f * d; isFakeBoldText = true }
         private val r = RectF()
-        private fun top() = 26f * d
-        private fun bottom() = height - 14f * d
+        private fun left() = 56f * d
+        private fun right() = width - 18f * d
         override fun onDraw(cv: Canvas) {
             val w = width.toFloat(); val h = height.toFloat()
-            r.set(0f, 0f, w, h); cv.drawRoundRect(r, w / 2, w / 2, bg)
+            r.set(0f, 0f, w, h); cv.drawRoundRect(r, h / 2, h / 2, bg)
+            r.set(rim.strokeWidth / 2, rim.strokeWidth / 2, w - rim.strokeWidth / 2, h - rim.strokeWidth / 2)
+            cv.drawRoundRect(r, h / 2, h / 2, rim)
             val lv = get().coerceIn(0, 100)
-            cv.drawText("$lv%", w / 2, 18f * d, txt)
-            val tw = 8f * d
-            r.set(w / 2 - tw / 2, top(), w / 2 + tw / 2, bottom()); cv.drawRoundRect(r, tw / 2, tw / 2, track)
-            val y = bottom() - (bottom() - top()) * lv / 100f
-            r.set(w / 2 - tw / 2, y, w / 2 + tw / 2, bottom()); cv.drawRoundRect(r, tw / 2, tw / 2, fill)
-            cv.drawCircle(w / 2, y, 9f * d, txt)
+            cv.drawText("$lv%", 30f * d, h / 2 + 4.5f * d, txt)
+            val th = 8f * d; val cy = h / 2
+            r.set(left(), cy - th / 2, right(), cy + th / 2); cv.drawRoundRect(r, th / 2, th / 2, track)
+            val x = left() + (right() - left()) * lv / 100f
+            r.set(left(), cy - th / 2, x, cy + th / 2); cv.drawRoundRect(r, th / 2, th / 2, fill)
+            cv.drawCircle(x, cy, 10f * d, txt)
         }
         override fun onTouchEvent(e: MotionEvent): Boolean {
-            val frac = ((bottom() - e.y) / (bottom() - top())).coerceIn(0f, 1f)
+            val frac = ((e.x - left()) / (right() - left())).coerceIn(0f, 1f)
             val lv = Math.round(frac * 100)
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> { onChange(lv, false); invalidate() }
