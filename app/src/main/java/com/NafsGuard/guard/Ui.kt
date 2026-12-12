@@ -252,7 +252,9 @@ object Ui {
             "book" to (R.drawable.ic_book to NEON),
             "drop" to (R.drawable.ic_drop to CYAN),
             "chevron" to (R.drawable.ic_chevron to TXT2),
-            "location" to (R.drawable.ic_location to NEON)
+            "location" to (R.drawable.ic_location to NEON),
+            "steps" to (R.drawable.ic_steps to NEON),
+            "compass" to (R.drawable.ic_compass to AMBER)
         )
     }
 
@@ -353,7 +355,7 @@ object Ui {
         setPadding(0, dp(c, 8), 0, dp(c, 7))
         val col = if (sel) Color.parseColor("#03231A") else TXT2
         background = GradientDrawable().apply {
-            cornerRadius = dp(c, 14).toFloat()
+            cornerRadius = dp(c, 10).toFloat()
             setColor(if (sel) NEON else Color.TRANSPARENT)
         }
         addView(iconView(c, key, 20, col), LinearLayout.LayoutParams(dp(c, 20), dp(c, 20)))
