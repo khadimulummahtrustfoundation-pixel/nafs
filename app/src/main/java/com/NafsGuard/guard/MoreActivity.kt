@@ -1,0 +1,106 @@
+package com.NafsGuard.guard
+
+import android.app.Activity
+import android.content.Context
+import android.graphics.drawable.GradientDrawable
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.Gravity
+import android.view.ViewGroup
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+
+/** "আরও" ট্যাবের মেনু থেকে খোলা আলাদা পেজ: নামাজের সময়সূচি / পানি খাওয়ার রিমাইন্ডার */
+class MoreActivity : Activity() {
+
+    companion object {
+        const val EXTRA = "page"
+        const val PRAYER = "prayer"
+        const val WATER = "water"
+    }
+
+    private val ticker = Handler(Looper.getMainLooper())
+    private val tickRun = object : Runnable {
+        override fun run() {
+            if (isFinishing) return
+            Jholok.tick()
+            ticker.postDelayed(this, 1000)
+        }
+    }
+
+    private var scroll: ScrollView? = null
+    private var which = PRAYER
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        Ui.bars(this)
+        which = intent?.getStringExtra(EXTRA) ?: PRAYER
+        if (!Prefs.loggedIn(this) || !Session.unlocked) { finish(); return }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        Session.keep = false
+        if (Access.enforceExpiry(this) || !Prefs.loggedIn(this) || !Session.unlocked) { finish(); return }
+        build()
+        ticker.removeCallbacksAndMessages(null)
+        if (which == PRAYER) ticker.postDelayed(tickRun, 1000)   // লাইভ কাউন্টডাউন
+    }
+
+    override fun onPause() {
+        ticker.removeCallbacksAndMessages(null)
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        ticker.removeCallbacksAndMessages(null)
+        Jholok.clearLive()
+        super.onDestroy()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!Session.keep && !isFinishing && !isChangingConfigurations) Session.unlocked = false
+    }
+
+    private fun build() {
+        val c: Context = this
+        val bn = Prefs.language(c) != "en"
+        val title = if (which == WATER) (if (bn) "পানি খাওয়ার রিমাইন্ডার" else "Water Reminder")
+                    else (if (bn) "নামাজের সময়সূচি" else "Prayer Times")
+
+        val root = LinearLayout(c).apply {
+            orientation = LinearLayout.VERTICAL
+            val p = Ui.dp(c, 14); setPadding(p, Ui.dp(c, 8), p, Ui.dp(c, 24))
+        }
+        val top = LinearLayout(c).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        top.addView(ImageView(c).apply {
+            setImageResource(R.drawable.ic_arrow_forward); setColorFilter(Ui.NEON); rotation = 180f
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            val ip = Ui.dp(c, 10); setPadding(ip, ip, ip, ip)
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Ui.CARD); setStroke(Ui.dp(c, 1), Ui.CARD_STROKE) }
+            setOnClickListener { finish() }
+        }, LinearLayout.LayoutParams(Ui.dp(c, 44), Ui.dp(c, 44)))
+        top.addView(TextView(c).apply {
+            text = title; textSize = 19f; setTextColor(Ui.NEON); typeface = Ui.tf(c, true); gravity = Gravity.CENTER
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        top.addView(android.view.View(c), LinearLayout.LayoutParams(Ui.dp(c, 44), Ui.dp(c, 44)))
+        root.addView(top)
+
+        root.addView(if (which == WATER) Jholok.waterPage(this) { build() } else Jholok.prayerPage(this) { build() })
+
+        val sv = scroll
+        if (sv == null) {
+            val ns = ScrollView(c).apply { background = Ui.bg(); addView(root) }
+            scroll = ns
+            setContentView(ns)
+        } else {
+            val y = sv.scrollY
+            sv.removeAllViews(); sv.addView(root)
+            sv.post { sv.scrollTo(0, y) }
+        }
+    }
+}
