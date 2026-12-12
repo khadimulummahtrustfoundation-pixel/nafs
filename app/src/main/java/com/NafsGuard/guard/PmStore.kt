@@ -9,7 +9,7 @@ import java.util.Locale
 
 /**
  * Practicing Muslim এর সব সেভ করা ডেটা (SharedPreferences "practicing_muslim")।
- * প্রতিদিনের জন্য আলাদা রেকর্ড: d_yyyy-MM-dd = {"done":[id..], "cnt":{key:n}, "pages":n, "rating":n}
+ * প্রতিদিনের জন্য আলাদা রেকর্ড: d_yyyy-MM-dd = {"done":(id..), "cnt":{key:n}, "pages":n, "rating":n}
  * নতুন দিন শুরু হলে নতুন রেকর্ড; পুরোনো রেকর্ড মুছে যায় না, তাই হিস্ট্রি থেকে যায়।
  */
 object PmStore {
