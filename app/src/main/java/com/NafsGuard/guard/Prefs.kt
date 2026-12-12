@@ -224,6 +224,8 @@ object Prefs {
     fun setImgBlurFeature(c: Context, v: Boolean) = sp(c).edit().putBoolean("imgBlurFeature", v).apply()
     fun fullBlurOn(c: Context) = sp(c).getBoolean("fullBlurOn", false)            // ⏻ বাটনে পুরো স্ক্রিন ব্লার চালু/বন্ধ
     fun setFullBlurOn(c: Context, v: Boolean) = sp(c).edit().putBoolean("fullBlurOn", v).apply()
+    fun blurTraySeen(c: Context) = sp(c).getBoolean("blurTraySeen", false)        // ভলিউম ট্রে প্রথমবার দেখানো হয়েছে কি না
+    fun setBlurTraySeen(c: Context, v: Boolean) = sp(c).edit().putBoolean("blurTraySeen", v).apply()
     fun imgBlurLevel(c: Context) = sp(c).getInt("imgBlurLevel", 50)               // ব্লারের ঘনত্ব ০–১০০
     fun setImgBlurLevel(c: Context, v: Int) = sp(c).edit().putInt("imgBlurLevel", v.coerceIn(0, 100)).apply()
 
