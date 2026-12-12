@@ -52,6 +52,7 @@ class MoreActivity : Activity() {
         super.onResume()
         Session.keep = false
         if (Access.enforceExpiry(this) || !Prefs.loggedIn(this) || !Session.unlocked) { finish(); return }
+        LastPage.set(this, "more:$which")
         build()
         ticker.removeCallbacksAndMessages(null)
         if (which == PRAYER) ticker.postDelayed(tickRun, 1000)   // লাইভ কাউন্টডাউন
@@ -68,6 +69,12 @@ class MoreActivity : Activity() {
         ticker.removeCallbacksAndMessages(null)
         Jholok.clearLive()
         super.onDestroy()
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        LastPage.clear(this)
+        super.onBackPressed()
     }
 
     override fun onStop() {
@@ -96,7 +103,7 @@ class MoreActivity : Activity() {
             scaleType = ImageView.ScaleType.CENTER_INSIDE
             val ip = Ui.dp(c, 10); setPadding(ip, ip, ip, ip)
             background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Ui.CARD); setStroke(Ui.dp(c, 1), Ui.CARD_STROKE) }
-            setOnClickListener { finish() }
+            setOnClickListener { LastPage.clear(this@MoreActivity); finish() }
         }, LinearLayout.LayoutParams(Ui.dp(c, 44), Ui.dp(c, 44)))
         top.addView(TextView(c).apply {
             text = title; textSize = 19f; setTextColor(Ui.NEON); typeface = Ui.tf(c, true); gravity = Gravity.CENTER
