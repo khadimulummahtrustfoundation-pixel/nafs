@@ -16,7 +16,6 @@ object CalendarPage {
     private val UTC: TimeZone = TimeZone.getTimeZone("UTC")
     private val EN = arrayOf("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
     private val BN = arrayOf("বৈশাখ", "জ্যৈষ্ঠ", "আষাঢ়", "শ্রাবণ", "ভাদ্র", "আশ্বিন", "কার্তিক", "অগ্রহায়ণ", "পৌষ", "মাঘ", "ফাল্গুন", "চৈত্র")
-    private val AR = arrayOf("مُحَرَّم", "صَفَر", "رَبِيع الأَوَّل", "رَبِيع الآخِر", "جُمَادَى الأُولَى", "جُمَادَى الآخِرَة", "رَجَب", "شَعْبَان", "رَمَضَان", "شَوَّال", "ذُو القَعْدَة", "ذُو الحِجَّة")
     private val AR_BN = arrayOf("মুহাররম", "সফর", "রবিউল আউয়াল", "রবিউস সানি", "জমাদিউল আউয়াল", "জমাদিউস সানি", "রজব", "শাবান", "রমজান", "শাওয়াল", "জিলকদ", "জিলহজ")
     private val WEEK = arrayOf("রবি", "সোম", "মঙ্গল", "বুধ", "বৃহঃ", "শুক্র", "শনি")
 
@@ -26,7 +25,6 @@ object CalendarPage {
     private class D(val d: Int, val m: Int, val y: Int)
 
     private fun bnNum(n: Int) = n.toString().map { '০' + (it - '0') }.joinToString("")
-    private fun arNum(n: Int) = n.toString().map { '٠' + (it - '0') }.joinToString("")
 
     private fun day(y: Int, m: Int, d: Int): Calendar = GregorianCalendar(UTC).apply { clear(); set(y, m, d, 12, 0) }
 
@@ -81,8 +79,7 @@ object CalendarPage {
         val h = hijri(sel, adj)
         val b = bangla(sel)
         val info = Ui.dcard(c)
-        info.addView(label(c, "${arNum(h.d)} ${AR[h.m]} ${arNum(h.y)} هـ", 22f, Ui.NEON, true))
-        info.addView(label(c, "${bnNum(h.d)} ${AR_BN[h.m]} ${bnNum(h.y)} হিজরি", 15f, Ui.TXT, false))
+        info.addView(label(c, "${bnNum(h.d)} ${AR_BN[h.m]} ${bnNum(h.y)} হিজরি", 22f, Ui.NEON, true))
         info.addView(label(c, "${bnNum(b.d)} ${BN[b.m]} ${bnNum(b.y)} বঙ্গাব্দ", 15f, Ui.AMBER, false))
         info.addView(label(c, "${sel.get(Calendar.DAY_OF_MONTH)} ${EN[sel.get(Calendar.MONTH)]} ${sel.get(Calendar.YEAR)}", 15f, Ui.TXT2, false))
         special(h)?.let { info.addView(label(c, it, 14f, Ui.CYAN, true)) }
@@ -98,7 +95,7 @@ object CalendarPage {
         val mid = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }
         mid.addView(label(c, "${EN[first.get(Calendar.MONTH)]} ${first.get(Calendar.YEAR)}", 17f, Ui.TXT, true))
         mid.addView(label(c, "${BN[b1.m]} – ${BN[b2.m]} ${bnNum(b2.y)}", 13f, Ui.AMBER, false))
-        mid.addView(label(c, "${AR[h1.m]} – ${AR[h2.m]} ${arNum(h2.y)}", 14f, Ui.NEON, false))
+        mid.addView(label(c, "${AR_BN[h1.m]} – ${AR_BN[h2.m]} ${bnNum(h2.y)}", 13f, Ui.NEON, false))
         nav.addView(arrow("‹", -1), LinearLayout.LayoutParams(Ui.dp(c, 40), -2))
         nav.addView(mid, LinearLayout.LayoutParams(0, -2, 1f))
         nav.addView(arrow("›", 1), LinearLayout.LayoutParams(Ui.dp(c, 40), -2))
@@ -118,7 +115,7 @@ object CalendarPage {
                 val hd = hijri(g, adj)
                 cell.addView(label(c, n.toString(), 16f, if (special(hd) != null) Ui.CYAN else Ui.TXT, true))
                 cell.addView(label(c, bnNum(bangla(g).d), 11f, Ui.AMBER, false))
-                cell.addView(label(c, arNum(hd.d), 12f, Ui.NEON, false))
+                cell.addView(label(c, bnNum(hd.d), 11f, Ui.NEON, false))
                 val isSel = g.timeInMillis == sel.timeInMillis
                 val isToday = g.timeInMillis == today.timeInMillis
                 if (isSel || isToday) cell.background = GradientDrawable().apply {
@@ -131,6 +128,7 @@ object CalendarPage {
             line.addView(cell, LinearLayout.LayoutParams(0, -1, 1f))
             if (i % 7 == 6) { cal.addView(line); line = row(c) }
         }
+        cal.addView(label(c, "হলুদ: বাংলা তারিখ   •   সবুজ: আরবি (হিজরি) তারিখ", 12f, Ui.TXT2, false))
         root.addView(cal)
 
         // চাঁদ দেখা অনুযায়ী হিজরি তারিখ ঠিক করা
