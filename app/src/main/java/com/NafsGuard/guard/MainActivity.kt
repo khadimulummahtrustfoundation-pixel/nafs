@@ -1,4 +1,4 @@
-package com.NafsGuard.guard
+Package com.NafsGuard.guard
 
 import android.app.Activity
 import android.app.AlertDialog
@@ -306,27 +306,21 @@ class MainActivity : Activity() {
         val tabNames = listOf("সুরক্ষা", "ব্লক", "শব্দ", "লক", "আরও", "ইবাদত")
         val tabIcons = listOf("shield", "block", "edit", "lock", "sparkle", "moon")
         val pages = List(tabNames.size) { LinearLayout(c).apply { orientation = LinearLayout.VERTICAL } }
-        val bar = LinearLayout(c).apply {
-            orientation = LinearLayout.VERTICAL
+        // ৬টি ট্যাব দুই ঘরে (প্রতিটির নিজস্ব বর্ডার): উপরের ঘরে ৩টি, নিচের ঘরে ৩টি
+        fun tabBox(top: Int) = LinearLayout(c).apply {
+            orientation = LinearLayout.HORIZONTAL
             val tp = Ui.dp(c, 4); setPadding(tp, tp, tp, tp)
             background = GradientDrawable().apply {
                 setColor(Ui.CARD); setStroke(Ui.dp(c, 1), Ui.CARD_STROKE); cornerRadius = Ui.dp(c, 18).toFloat()
             }
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-                .apply { topMargin = Ui.dp(c, 16) }
+                .apply { topMargin = Ui.dp(c, top) }
         }
-        // ৬টি ট্যাব দুই সারিতে: উপরে ৩টি, নিচে ৩টি
-        val tabRows = List(2) {
-            LinearLayout(c).apply {
-                orientation = LinearLayout.HORIZONTAL
-                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            }
-        }
+        val tabBoxes = listOf(tabBox(16), tabBox(8))
         tabNames.forEachIndexed { i, n ->
-            tabRows[i / 3].addView(Ui.tabItem(c, tabIcons[i], n, i == tab) { if (tab != i) { tab = i; build() } })
+            tabBoxes[i / 3].addView(Ui.tabItem(c, tabIcons[i], n, i == tab) { if (tab != i) { tab = i; build() } })
         }
-        tabRows.forEach { bar.addView(it) }
-        root.addView(bar)
+        tabBoxes.forEach { root.addView(it) }
 
         val setup = Ui.dcard(c)
         setup.addView(Ui.sectionHeader(c, "shield", "সুরক্ষা সেটআপ", "${bn(listOf(a11y, adminOn, battOk, safe, Prefs.vpnAlways(c)).count { it })} / ৫ চালু"))
