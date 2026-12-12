@@ -1,4 +1,4 @@
-Package com.NafsGuard.guard
+package com.NafsGuard.guard
 
 import android.app.Activity
 import android.app.Dialog
