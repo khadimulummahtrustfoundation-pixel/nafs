@@ -35,7 +35,14 @@ class PmActivity : Activity() {
     override fun onResume() {
         super.onResume()
         if (Access.enforceExpiry(this) || !Prefs.loggedIn(this) || !Session.unlocked) { finish(); return }
+        LastPage.set(this, "pm:$which")
         build()
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        LastPage.clear(this)
+        super.onBackPressed()
     }
 
     override fun onStop() {
@@ -57,7 +64,7 @@ class PmActivity : Activity() {
             scaleType = ImageView.ScaleType.CENTER_INSIDE
             val ip = Ui.dp(c, 10); setPadding(ip, ip, ip, ip)
             background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(PmUi.CARD); setStroke(Ui.dp(c, 1), PmUi.BORDER) }
-            setOnClickListener { finish() }
+            setOnClickListener { LastPage.clear(this@PmActivity); finish() }
         }, LinearLayout.LayoutParams(Ui.dp(c, 44), Ui.dp(c, 44)))
         top.addView(TextView(c).apply {
             text = PracticingMuslim.title(c, which); textSize = 18.5f; setTextColor(PmUi.TXT); typeface = Ui.tf(c, true); gravity = Gravity.CENTER
