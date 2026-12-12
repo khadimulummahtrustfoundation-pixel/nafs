@@ -25,6 +25,7 @@ object PracticingMuslim {
     const val CHALLENGE = "challenge"
     const val REPORT = "report"
     const val REMIND = "remind"
+    const val AMALNAMA = "amalnama"
 
     private val DAYS_BN = arrayOf("রবিবার", "সোমবার", "মঙ্গলবার", "বুধবার", "বৃহস্পতিবার", "শুক্রবার", "শনিবার")
     private val DAYS_EN = arrayOf("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")
@@ -56,6 +57,7 @@ object PracticingMuslim {
         KNOW -> PmUi.tr(c, "ইসলামী জ্ঞান", "Islamic Knowledge")
         CHALLENGE -> PmUi.tr(c, "দৈনিক চ্যালেঞ্জ", "Daily Challenge")
         REPORT -> PmUi.tr(c, "সাপ্তাহিক ও মাসিক রিপোর্ট", "Weekly & Monthly Report")
+        AMALNAMA -> PmUi.tr(c, "আমলনামা", "Deed Record")
         REMIND -> PmUi.tr(c, "রিমাইন্ডার ও নোটিফিকেশন", "Reminders & Notifications")
         else -> "Practicing Muslim"
     }
@@ -175,6 +177,8 @@ object PracticingMuslim {
 
         // মেনু
         val menu = PmUi.card(c, 12)
+        menu.addView(PmUi.menuRow(c, "shield_check", PmUi.tr(c, "আমলনামা", "Deed Record"), PmUi.tr(c, "আজকের ভালো ও খারাপ কাজের দাঁড়িপাল্লা", "Weigh today's good and bad deeds")) { open(a, AMALNAMA) })
+        menu.addView(PmUi.divider(c))
         menu.addView(PmUi.menuRow(c, "check", PmUi.tr(c, "দৈনিক ইসলামী কাজ", "Daily Islamic Tasks"), PmUi.tr(c, "ছয়টি রুটিনে আজকের আমল", "Today's practices in six routines")) { open(a, TASKS) })
         menu.addView(PmUi.divider(c))
         menu.addView(PmUi.menuRow(c, "moon", PmUi.tr(c, "সালাত ট্র্যাকার", "Salah Tracker"), PmUi.tr(c, "৫ ওয়াক্ত, সুন্নাত ও পরিসংখ্যান", "Five prayers, Sunnah prayers and stats")) { open(a, SALAH) })
@@ -232,6 +236,7 @@ object PracticingMuslim {
         CHALLENGE -> PmPages.challengePage(a, rebuild)
         REPORT -> PmPages.reportPage(a, rebuild)
         REMIND -> PmPages.remindersPage(a, rebuild)
+        AMALNAMA -> Amalnama.page(a)
         else -> LinearLayout(a)
     }
 

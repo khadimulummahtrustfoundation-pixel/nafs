@@ -40,7 +40,7 @@ object Jholok {
     private val MONTHS_BN = arrayOf("জানুয়ারি", "ফেব্রুয়ারি", "মার্চ", "এপ্রিল", "মে", "জুন", "জুলাই", "আগস্ট", "সেপ্টেম্বর", "অক্টোবর", "নভেম্বর", "ডিসেম্বর")
     private val MONTHS_EN = arrayOf("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
 
-    /** "আরও" ট্যাব: ৭টি মেনু; প্রতিটিতে চাপ দিলে আলাদা পেজে খোলে */
+    /** "আরও" ট্যাব: ৮টি মেনু; প্রতিটিতে চাপ দিলে আলাদা পেজে খোলে */
     fun page(a: Activity, rebuild: () -> Unit): LinearLayout {
         val c: Context = a
         try { Reminders.scheduleAll(c) } catch (e: Throwable) {}
@@ -48,6 +48,9 @@ object Jholok {
         val card = Ui.dcard(c)
         card.addView(menuRow(c, "moon", tr(c, "নামাজের সময়সূচি", "Prayer Times"),
             tr(c, "ওয়াক্তের সময় ও নোটিফিকেশন", "Prayer times and alerts")) { openPage(a, MoreActivity.PRAYER) })
+        card.addView(Ui.divider(c))
+        card.addView(menuRow(c, "clock", tr(c, "ইসলামিক ক্যালেন্ডার", "Islamic Calendar"),
+            tr(c, "আরবি, বাংলা ও ইংরেজি তারিখ", "Arabic, Bangla and English dates")) { openPage(a, MoreActivity.CALENDAR) })
         card.addView(Ui.divider(c))
         card.addView(menuRow(c, "book", tr(c, "কুরআন", "Quran"),
             tr(c, "শব্দে শব্দে কুরআন পড়ুন ও শুনুন", "Read and listen word by word")) {

@@ -308,7 +308,7 @@ class MainActivity : Activity() {
 
         // ফিচারগুলো ৫টি ট্যাবে ভাগ করা: সুরক্ষা | ব্লক | শব্দ | লক | ঝলক
         val tabNames = listOf("সুরক্ষা", "ব্লক", "শব্দ", "লক", "আরও", "ইবাদত")
-        val tabIcons = listOf("shield", "block", "edit", "lock", "sparkle", "moon")
+        val tabIcons = listOf("shield", "block", "edit", "lock", "sparkle", "mosque")
         val pages = List(tabNames.size) { LinearLayout(c).apply { orientation = LinearLayout.VERTICAL } }
         // ৬টি ট্যাব দুই ঘরে (প্রতিটির নিজস্ব বর্ডার): উপরের ঘরে ৩টি, নিচের ঘরে ৩টি
         fun tabBox(top: Int) = LinearLayout(c).apply {
