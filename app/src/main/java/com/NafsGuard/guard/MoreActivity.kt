@@ -1,4 +1,4 @@
-package com.NafsGuard.guard
+Package com.NafsGuard.guard
 
 import android.app.Activity
 import android.content.Context
@@ -41,9 +41,13 @@ class MoreActivity : Activity() {
         if (!Prefs.loggedIn(this) || !Session.unlocked) { finish(); return }
     }
 
+    override fun onStart() {
+        super.onStart()
+        Session.started++
+    }
+
     override fun onResume() {
         super.onResume()
-        Session.keep = false
         if (Access.enforceExpiry(this) || !Prefs.loggedIn(this) || !Session.unlocked) { finish(); return }
         build()
         ticker.removeCallbacksAndMessages(null)
@@ -63,7 +67,8 @@ class MoreActivity : Activity() {
 
     override fun onStop() {
         super.onStop()
-        if (!Session.keep && !isFinishing && !isChangingConfigurations) Session.unlocked = false
+        Session.started = maxOf(0, Session.started - 1)
+        if (!Session.keep && Session.started == 0 && !isFinishing && !isChangingConfigurations) Session.unlocked = false
     }
 
     private fun build() {
