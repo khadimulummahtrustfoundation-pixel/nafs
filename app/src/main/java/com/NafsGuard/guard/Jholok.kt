@@ -254,15 +254,27 @@ object Jholok {
 
         // --- সময়ের সারণি ---
         val rows = listOf(0 to 0, 1 to -1, 2 to 1, 3 to 2, 4 to 3, 5 to 4) // (times সূচক, নামাজ সূচক; সূর্যোদয়ের নামাজ নেই)
+        val times = LinearLayout(c).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(Ui.dp(c, 8), Ui.dp(c, 12), Ui.dp(c, 8), Ui.dp(c, 8))
+            background = GradientDrawable().apply { cornerRadius = Ui.dp(c, 20).toFloat(); setStroke(Ui.dp(c, 2), GOLD) }
+        }
+        times.addView(TextView(c).apply {
+            text = tr(c, "নামাজের সময়", "Prayer times"); textSize = 18f; typeface = Ui.tf(c, true)
+            setTextColor(GOLD); gravity = Gravity.CENTER
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = Ui.dp(c, 4) })
         for ((ti, pi) in rows) {
             val name = if (ti == 1) tr(c, "সূর্যোদয়", "Sunrise") else if (bn) Reminders.PRAYER_BN[pi] else Reminders.PRAYER_EN[pi]
             val isCur = pi >= 0 && pi == cur
             val isNext = pi >= 0 && (isCur || (cur < 0 && pi == next))
-            card.addView(timeRow(c, WAKT_ICONS[ti], name, fmtTime(c, today[ti], tz, if (ti == 1) 6 else pi), isNext, if (isCur) tr(c, "ওয়াক্ত চলমান", "In progress") else null,
+            times.addView(timeRow(c, WAKT_ICONS[ti], name, fmtTime(c, today[ti], tz, if (ti == 1) 6 else pi), isNext, if (isCur) tr(c, "ওয়াক্ত চলমান", "In progress") else null,
                 if (pi >= 0 && on) JPrefs.prayerFlag(c, pi) else null, pi >= 0 && ti != 1) {
                 JPrefs.setPrayerFlag(c, pi, !JPrefs.prayerFlag(c, pi)); Reminders.scheduleAll(c); rebuild()
             })
         }
+        card.addView(times, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            topMargin = Ui.dp(c, 10); bottomMargin = Ui.dp(c, 6)
+        })
         card.addView(Ui.note(c, tr(c, "সাহরীর শেষ সময় = ফজরের ওয়াক্ত শুরু, ইফতার = মাগরিবের ওয়াক্ত শুরু (সূর্যাস্ত)। সতর্কতার জন্য সাহরী কয়েক মিনিট আগে শেষ করা ভালো।",
             "Suhoor ends when Fajr begins; Iftar is at Maghrib (sunset). It is wise to finish suhoor a few minutes early.")))
         card.addView(Ui.note(c, tr(c, "সময় সরাসরি ফোনে হিসাব হয়, ইন্টারনেট লাগে না। স্থানীয় মসজিদের ক্যালেন্ডারের সাথে ১–২ মিনিট তফাত হতে পারে; দরকারে ওপরে হিসাব পদ্ধতি বদলান।",
@@ -321,24 +333,23 @@ object Jholok {
         LinearLayout(c).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setPadding(Ui.dp(c, 10), Ui.dp(c, 9), Ui.dp(c, 8), Ui.dp(c, 9))
-            // প্রতিটি ওয়াক্ত আলাদা সোনালি ফ্রেমে; চলমান ওয়াক্তে মোটা ফ্রেম ও হালকা সোনালি আভা। সূর্যোদয় ওয়াক্ত নয়, তাই ফ্রেম নেই
+            // প্রতিটি ওয়াক্তে সবুজ বর্ডার; চলমান ওয়াক্তে মোটা বর্ডার ও সবুজ আভা। সূর্যোদয় ওয়াক্ত নয়, তাই বর্ডার নেই
             if (isPrayer) background = GradientDrawable().apply {
                 cornerRadius = Ui.dp(c, 14).toFloat()
-                setStroke(Ui.dp(c, if (highlight) 2 else 1), if (highlight) GOLD else Ui.withAlpha(GOLD, 150))
-                if (highlight) setColor(Ui.withAlpha(GOLD, 34))
+                setStroke(Ui.dp(c, if (highlight) 2 else 1), if (highlight) Ui.NEON else Ui.withAlpha(Ui.NEON, 120))
+                if (highlight) setColor(Ui.withAlpha(Ui.NEON, 40))
             }
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = Ui.dp(c, 8) }
-            val accent = if (isPrayer) GOLD else Ui.TXT2
-            val main = if (highlight) GOLD else if (isPrayer) Ui.TXT else Ui.TXT2
+            val main = if (highlight) Ui.NEON else if (isPrayer) Ui.TXT else Ui.TXT2
             addView(ImageView(c).apply {
-                setImageResource(icon); setColorFilter(accent)
+                setImageResource(icon); setColorFilter(Ui.NEON)
                 setPadding(Ui.dp(c, 6), Ui.dp(c, 6), Ui.dp(c, 6), Ui.dp(c, 6))
-                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Ui.withAlpha(accent, 28)) }
+                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Ui.withAlpha(Ui.NEON, 28)) }
             }, LinearLayout.LayoutParams(Ui.dp(c, 36), Ui.dp(c, 36)).apply { marginEnd = Ui.dp(c, 10) })
             addView(LinearLayout(c).apply {
                 orientation = LinearLayout.VERTICAL
                 addView(TextView(c).apply { text = name; textSize = 16f; typeface = Ui.tf(c, isPrayer); setTextColor(main) })
-                if (badge != null) addView(TextView(c).apply { text = badge; textSize = 10.5f; typeface = Ui.tf(c, true); setTextColor(GOLD) })
+                if (badge != null) addView(TextView(c).apply { text = badge; textSize = 10.5f; typeface = Ui.tf(c, true); setTextColor(Ui.NEON) })
             }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             addView(TextView(c).apply { text = time; textSize = 16f; typeface = Ui.tf(c, true); setTextColor(main) })
             if (sw != null) {
