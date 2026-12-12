@@ -1,4 +1,4 @@
-Package com.NafsGuard.guard
+package com.NafsGuard.guard
 
 // অ্যাপ খোলার সময়কার সেশন (মেমরিতে থাকে; অ্যাপ থেকে বের হলে মুছে যায়)
 object Session {
