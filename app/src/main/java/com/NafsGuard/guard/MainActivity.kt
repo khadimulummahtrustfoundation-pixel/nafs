@@ -307,7 +307,7 @@ class MainActivity : Activity() {
         val tabIcons = listOf("shield", "block", "edit", "lock", "sparkle", "moon")
         val pages = List(tabNames.size) { LinearLayout(c).apply { orientation = LinearLayout.VERTICAL } }
         val bar = LinearLayout(c).apply {
-            orientation = LinearLayout.HORIZONTAL
+            orientation = LinearLayout.VERTICAL
             val tp = Ui.dp(c, 4); setPadding(tp, tp, tp, tp)
             background = GradientDrawable().apply {
                 setColor(Ui.CARD); setStroke(Ui.dp(c, 1), Ui.CARD_STROKE); cornerRadius = Ui.dp(c, 18).toFloat()
@@ -315,9 +315,17 @@ class MainActivity : Activity() {
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
                 .apply { topMargin = Ui.dp(c, 16) }
         }
-        tabNames.forEachIndexed { i, n ->
-            bar.addView(Ui.tabItem(c, tabIcons[i], n, i == tab) { if (tab != i) { tab = i; build() } })
+        // ৬টি ট্যাব দুই সারিতে: উপরে ৩টি, নিচে ৩টি
+        val tabRows = List(2) {
+            LinearLayout(c).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            }
         }
+        tabNames.forEachIndexed { i, n ->
+            tabRows[i / 3].addView(Ui.tabItem(c, tabIcons[i], n, i == tab) { if (tab != i) { tab = i; build() } })
+        }
+        tabRows.forEach { bar.addView(it) }
         root.addView(bar)
 
         val setup = Ui.dcard(c)
