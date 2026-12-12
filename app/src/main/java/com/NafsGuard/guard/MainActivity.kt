@@ -34,7 +34,10 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Ui.bars(this)
+        tab = getSharedPreferences("ui", Context.MODE_PRIVATE).getInt("lastTab", 0).coerceIn(0, 5)
         handleIntent(intent)
+        // আগের বার ভেতরের কোনো পেজ খোলা রেখে বের হলে সরাসরি সেখানে যাওয়া
+        if (savedInstanceState == null && Prefs.loggedIn(this) && Session.unlocked) LastPage.reopen(this)
     }
 
     override fun onNewIntent(intent: Intent?) {
@@ -245,7 +248,7 @@ class MainActivity : Activity() {
             .setMessage(Lang.t(c, "${fmtDate(Prefs.expiryAt(c))} পর্যন্ত আপনি অ্যাপ আনইন্সটল বা বন্ধ করতে পারবেন না। শুধু অ্যাডমিন খুলে দিলে বা মেয়াদ শেষ হলে খোলা যাবে। নিশ্চিত?"))
             .setPositiveButton(Lang.t(this, "লক করুন")) { _, _ ->
                 Prefs.startLock(c); Owner.applyLock(c)
-                tab = 3; build()
+                tab = 3; saveTab(); build()
                 Countdown.showStarted(this, Prefs.lockUntil(c))
             }
             .setNegativeButton(Lang.t(this, "বাতিল"), null).show()
@@ -253,6 +256,7 @@ class MainActivity : Activity() {
 
     private var taps = 0
     private var tab = 0
+    private fun saveTab() { getSharedPreferences("ui", Context.MODE_PRIVATE).edit().putInt("lastTab", tab).apply() }
     private fun bn(n: Int) = n.toString().map { "০১২৩৪৫৬৭৮৯"[it - '0'] }.joinToString("")
     private var mainScroll: ScrollView? = null
 
@@ -318,7 +322,7 @@ class MainActivity : Activity() {
         }
         val tabBoxes = listOf(tabBox(16), tabBox(8))
         tabNames.forEachIndexed { i, n ->
-            tabBoxes[i / 3].addView(Ui.tabItem(c, tabIcons[i], n, i == tab) { if (tab != i) { tab = i; build() } })
+            tabBoxes[i / 3].addView(Ui.tabItem(c, tabIcons[i], n, i == tab) { if (tab != i) { tab = i; saveTab(); build() } })
         }
         tabBoxes.forEach { root.addView(it) }
 
