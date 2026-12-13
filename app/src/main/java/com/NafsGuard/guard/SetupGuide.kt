@@ -134,7 +134,9 @@ class GuideActivity : Activity() {
         }
     }
 
-    private fun appInfo() = go(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+    // লঞ্চার থেকে খোলার মতো আলাদা ও নতুন করে খোলা, না হলে কিছু ফোনে ⋮ দেখা যায় না
+    private fun appInfo() = go(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
 
     private fun vpn(apply: () -> Unit) {
         val i = VpnService.prepare(this)
@@ -191,7 +193,7 @@ class GuideActivity : Activity() {
             if (idx == 0 && Build.VERSION.SDK_INT >= 33) {
                 root.addView(Ui.dtext(this, "সুইচ ধূসর বা \"Restricted setting\" দেখালে: নিচের বাটনে চাপুন, উপরে ডানে ⋮ চাপুন, Allow restricted settings চাপুন, তারপর ফিরে আসুন।", 13f, false, Ui.TXT2))
                 root.addView(Ui.dbutton(this, "সুইচ ধূসর? App info খুলুন", true) {
-                    Guide.notice(this, "উপরে ডানে ⋮  >  Allow restricted settings"); appInfo()
+                    appInfo()
                 })
             }
             root.addView(Ui.dbutton(this, "পরে করব", true) { finish() })
