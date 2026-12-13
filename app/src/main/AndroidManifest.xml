@@ -44,6 +44,7 @@
             </intent-filter>
         </activity>
 
+        <activity android:name=".GuideActivity" android:exported="false" />
         <activity android:name=".RegisterActivity" android:exported="false" />
         <activity
             android:name=".QuranActivity"
