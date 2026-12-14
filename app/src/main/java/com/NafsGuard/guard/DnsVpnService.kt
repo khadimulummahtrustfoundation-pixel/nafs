@@ -117,6 +117,13 @@ class DnsVpnService : VpnService() {
             for (pk in Finance.installed(this)) {
                 try { b.addDisallowedApplication(pk) } catch (e: Exception) {}
             }
+            // NafsGuard অ্যাপ নিজেও VPN-এর বাইরে থাকবে, যাতে অ্যাপের ভেতরের ভিডিও YouTube Restricted Mode-এ আটকে না যায়।
+            // অন্য সব অ্যাপ আগের মতোই ফিল্টার হয়। "Block connections without VPN" চালু থাকলে বাইরে রাখা অ্যাপ
+            // নেট পায় না, তাই তখন বাদ দেওয়া হয় না।
+            val lockdown = Build.VERSION.SDK_INT >= 29 && isLockdownEnabled
+            if (!lockdown) {
+                try { b.addDisallowedApplication(packageName) } catch (e: Exception) {}
+            }
             val pfd = b.establish() ?: return
             tun = pfd
             running = true
