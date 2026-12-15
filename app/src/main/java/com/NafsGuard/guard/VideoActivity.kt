@@ -480,6 +480,8 @@ class VideoActivity : Activity() {
         requestedOrientation = if (on) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         top.visibility = if (on) View.GONE else View.VISIBLE
         list.visibility = if (on) View.GONE else View.VISIBLE
+        tabScroll.visibility = if (on) View.GONE else View.VISIBLE
+        if (on) progBox.visibility = View.GONE else updateProgress()
         fullBtn.text = if (on) "✕  " + tr("ছোট করুন", "Exit") else "⛶  " + tr("ফুল স্ক্রিন", "Full screen")
         window.decorView.systemUiVisibility = if (on) View.SYSTEM_UI_FLAG_FULLSCREEN or
             View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY else 0
