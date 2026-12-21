@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>কুরআন</title>
+<link href="https://fonts.googleapis.com/css2?family=Anek+Bangla:wght@400;500;600&family=Scheherazade+New:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:#050b08;color:#e4efe8;font:16px/1.75 "Anek Bangla",system-ui,sans-serif}
+header{position:sticky;top:0;background:#050b08;border-bottom:1px solid #1a2f25;padding:12px 16px;display:flex;gap:12px;align-items:center;z-index:2}
+h1{margin:0;font-size:21px}main{max-width:760px;margin:auto;padding:16px}
+button,input,.fav{font:inherit;color:#e4efe8;background:#10201a;border:1px solid #1a2f25;border-radius:999px;padding:7px 16px}
+button[aria-pressed=true].lang{background:#4fd69c;color:#04130c}
+input{width:100%;border-radius:12px;margin-bottom:14px}
+.fav{display:block;border-radius:14px;margin-bottom:14px;color:#4fd69c;text-decoration:none}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;text-decoration:none;color:inherit;background:#0b1611;border:1px solid #1a2f25;border-radius:14px;padding:12px 16px;margin-bottom:10px}
+.muted{color:#8aa497;font-size:14px}
+.card{background:#0b1611;border:1px solid #1a2f25;border-radius:12px;padding:14px 18px;margin:0 0 14px}
+.ar{font:700 var(--as,32px)/2.3 "Scheherazade New",serif;color:#e9c46a;direction:rtl;border-right:3px solid #4fd69c}
+.bar{display:flex;gap:8px;margin-bottom:14px}
+[data-k=bn]{font-size:var(--bs,17px)}
+article{scroll-margin-top:80px;margin-bottom:22px;border-bottom:1px solid #1a2f25;padding-bottom:16px}
+.size{display:flex;gap:8px;align-items:center;margin-bottom:10px}.size span{flex:1}
+.act{line-height:0;vertical-align:middle}
+h1,.row>span:first-child{color:#4fd69c}
+input[type=range]{flex:2;margin:0;padding:0;border:0;background:none;accent-color:#4fd69c}
+.words{display:flex;flex-wrap:wrap;direction:rtl;gap:8px;margin-top:12px}
+.words button{border-radius:12px;text-align:center}.words b{color:#e9c46a;display:block;font:700 26px/1.8 "Scheherazade New",serif}
+.words small{display:block;direction:ltr;color:#8aa497}
+article.on .ar{background:#11291e}
+#back{width:42px;height:42px;flex:none;padding:0;display:grid;place-items:center;border-radius:50%;color:#eafff4;background:linear-gradient(145deg,#18a06b,#0a5a3c);border:1px solid #2fbf86;box-shadow:0 8px 20px -10px #1ebe7d}
+#back[hidden]{display:none}
+#back:active{transform:scale(.92)}
+button svg{vertical-align:-4px}
+.tabs{display:flex;gap:8px;margin-bottom:14px}.tabs a{flex:1;text-align:center;text-decoration:none;padding:9px;border-radius:12px;border:1px solid #1a2f25;background:#10201a;color:#e4efe8}.tabs a.on{background:#4fd69c;color:#04130c;font-weight:600}
+</style></head><body>
+<header><button id="back" aria-label="পেছনে" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h1 id="title">কুরআন</h1></header><main id="app"></main>
+<script>
+const B=["https://cdn.jsdelivr.net/gh/fawazahmed0/quran-api@1","https://raw.githubusercontent.com/fawazahmed0/quran-api/1"];
+const S="আল-ফাতিহা,আল-বাকারা,আলে ইমরান,আন-নিসা,আল-মায়িদা,আল-আনআম,আল-আরাফ,আল-আনফাল,আত-তাওবা,ইউনুস,হূদ,ইউসুফ,আর-রাদ,ইবরাহীম,আল-হিজর,আন-নাহল,আল-ইসরা,আল-কাহফ,মারইয়াম,ত্বা-হা,আল-আম্বিয়া,আল-হাজ্জ,আল-মুমিনূন,আন-নূর,আল-ফুরকান,আশ-শুআরা,আন-নামল,আল-কাসাস,আল-আনকাবূত,আর-রূম,লুকমান,আস-সাজদা,আল-আহযাব,সাবা,ফাতির,ইয়াসীন,আস-সাফফাত,সোয়াদ,আয-যুমার,গাফির,ফুসসিলাত,আশ-শূরা,আয-যুখরুফ,আদ-দুখান,আল-জাসিয়া,আল-আহকাফ,মুহাম্মাদ,আল-ফাতহ,আল-হুজুরাত,কাফ,আয-যারিয়াত,আত-তূর,আন-নাজম,আল-কামার,আর-রাহমান,আল-ওয়াকিয়া,আল-হাদীদ,আল-মুজাদালা,আল-হাশর,আল-মুমতাহিনা,আস-সাফ,আল-জুমুআ,আল-মুনাফিকূন,আত-তাগাবুন,আত-তালাক,আত-তাহরীম,আল-মুলক,আল-কালাম,আল-হাক্কা,আল-মাআরিজ,নূহ,আল-জিন,আল-মুযযাম্মিল,আল-মুদ্দাসসির,আল-কিয়ামা,আল-ইনসান,আল-মুরসালাত,আন-নাবা,আন-নাযিআত,আবাসা,আত-তাকভীর,আল-ইনফিতার,আল-মুতাফফিফীন,আল-ইনশিকাক,আল-বুরূজ,আত-তারিক,আল-আলা,আল-গাশিয়া,আল-ফাজর,আল-বালাদ,আশ-শামস,আল-লাইল,আদ-দুহা,আশ-শারহ,আত-তীন,আল-আলাক,আল-কাদর,আল-বাইয়িনা,আয-যিলযাল,আল-আদিয়াত,আল-কারিআ,আত-তাকাসুর,আল-আসর,আল-হুমাযা,আল-ফীল,কুরাইশ,আল-মাউন,আল-কাওসার,আল-কাফিরূন,আন-নাসর,আল-মাসাদ,আল-ইখলাস,আল-ফালাক,আন-নাস".split(",");
+const app=document.getElementById("app"),back=document.getElementById("back");
+const bn=n=>String(n).replace(/\d/g,d=>"০১২৩৪৫৬৭৮৯"[d]);
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const svg=(d,f="none")=>`<svg viewBox="0 0 24 24" width="20" height="20" fill="${f}" stroke="#4fd69c" stroke-width="2" stroke-linejoin="round">${d}</svg>`;
+const heart=on=>svg('<path d="M12 21C5 16 2 12.5 2 8.500A5.2 5.2 0 0 1 12 6a5.2 5.2 0 0 1 10 2.500C22 12.500 19 16 12 21z"/>',on?"#4fd69c":"none");
+const PLAY=svg('<path d="M7 4l13 8-13 8z"/>',"#4fd69c");
+const AY=PLAY+" আয়াত",ALL=PLAY+" পুরো সূরা";
+const COPY=svg('<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H3V3h12v2"/>');
+const saved=()=>{try{return JSON.parse(localStorage.getItem("quran-saved"))||[]}catch(e){return[]}};
+const cache={};
+async function get(p){if(cache[p])return cache[p];for(const b of B){try{const r=await fetch(b+p);if(r.ok)return cache[p]=await r.json()}catch(e){}}throw 1}
+const head=(t,b,up="#/")=>{document.getElementById("title").textContent=t;back.hidden=!b;back.onclick=()=>location.hash=up};
+const tabs=h=>`<nav class="tabs"><a href="#/" class="${h?"":"on"}">কুরআন</a><a href="#/h" class="${h?"on":""}">হাদিস</a></nav>`;
+const H={bukhari:"সহীহ বুখারী",muslim:"সহীহ মুসলিম",abudawud:"সুনান আবু দাউদ",tirmidhi:"জামে আত-তিরমিযী",nasai:"সুনান আন-নাসাঈ",ibnmajah:"সুনান ইবনে মাজাহ"};
+const HB=["https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1","https://raw.githubusercontent.com/fawazahmed0/hadith-api/1"];
+async function hget(p){const k="h"+p;if(cache[k])return cache[k];for(const b of HB){try{const r=await fetch(b+p);if(r.ok)return cache[k]=await r.json()}catch(e){}}throw 1}
+async function hadith(h){
+ const [,k,s]=h.split("/");
+ if(!H[k]){head("হাদিস",0);app.innerHTML=tabs(1)+Object.keys(H).map(k=>`<a class="row" href="#/h/${k}"><span>${H[k]}</span><span>›</span></a>`).join("");return}
+ head(H[k],1,s?"#/h/"+k:"#/h");app.innerHTML='<p class="muted">লোড হচ্ছে…</p>';
+ try{
+  if(!s){const m=(await hget("/info.json"))[k].metadata;if(location.hash.slice(2)!==h)return;
+   app.innerHTML=Object.entries(m.sections).filter(([n,t])=>+n&&t).map(([n,t])=>`<a class="row" href="#/h/${k}/${n}"><span>অধ্যায় ${bn(n)}</span><span class="muted" dir="ltr">${esc(t)}</span></a>`).join("");return}
+  const [tr,ar]=await Promise.all([hget(`/editions/ben-${k}/sections/${+s}.json`),hget(`/editions/ara-${k}/sections/${+s}.json`).catch(()=>null)]);
+  if(location.hash.slice(2)!==h)return;
+  const am=new Map((ar?.hadiths||[]).map(x=>[x.hadithnumber,x.text]));
+  app.innerHTML=sizer("as","আরবি ফন্ট")+sizer("bs","বাংলা ফন্ট")+tr.hadiths.filter(x=>x.text).map(x=>`<article><p class="muted">হাদিস ${bn(x.hadithnumber)}${x.grades?.length?" · "+esc(x.grades[0].name+": "+x.grades[0].grade):""}</p>${am.get(x.hadithnumber)?`<p class="card ar">${esc(am.get(x.hadithnumber))}</p>`:""}<p class="card" data-k="bn">${esc(x.text)}</p></article>`).join("");bindSize();
+ }catch(e){app.innerHTML='<p class="muted">লোড করা যায়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন।</p><button onclick="route()">আবার চেষ্টা</button>'}}
+function card(a){
+ return `<article data-id="${a.s}:${a.v}"><p class="muted">${esc(S[a.s-1])}, আয়াত ${bn(a.v)}${a.juz?" · পারা "+bn(a.juz):""}</p><p class="card ar" data-k="ar">${esc(a.ar)}</p><p class="card" data-k="bn">${esc(a.bn)}</p><button data-p>${AY}</button> <button data-w>শব্দে শব্দে</button> <button class="act" data-c aria-label="কপি">${COPY}</button> <button class="act" data-h aria-label="প্রিয়">${heart(saved().some(x=>x.s==a.s&&x.v==a.v))}</button><div class="words"></div></article>`}
+function bind(list,after){
+ app.querySelectorAll("article").forEach((el,i)=>{const a=list[i];
+  el.querySelector("[data-p]").onclick=e=>{const b=e.currentTarget;if(playing?.btn===b)toggle();else play(ayahUrl(a),b,AY,el)};
+  el.querySelector("[data-w]").onclick=()=>words(a,el.querySelector(".words"));
+  el.querySelector("[data-c]").onclick=async e=>{const t=`${a.ar}\n\n${a.bn}\n\n— ${S[a.s-1]} ${bn(a.s)}:${bn(a.v)}`;const btn=e.currentTarget;
+   try{await navigator.clipboard.writeText(t)}catch(x){const q=document.createElement("textarea");q.value=t;document.body.append(q);q.select();const ok=document.execCommand("copy");q.remove();if(!ok)return}
+   btn.innerHTML=svg('<path d="M20 6 9 17l-5-5"/>');setTimeout(()=>btn.innerHTML=COPY,1500)};
+  el.querySelector("[data-h]").onclick=e=>{let l=saved();const on=!l.some(x=>x.s==a.s&&x.v==a.v);l=on?[a,...l]:l.filter(x=>!(x.s==a.s&&x.v==a.v));
+   try{localStorage.setItem("quran-saved",JSON.stringify(l))}catch(x){return}
+   e.currentTarget.innerHTML=heart(on);if(after)after()}})}
+const SIZE={as:[32,22,60],bs:[17,13,32]};
+const size=k=>{try{return +localStorage.getItem("quran-"+k)||SIZE[k][0]}catch(e){return SIZE[k][0]}};
+const setSize=(k,v)=>document.documentElement.style.setProperty("--"+k,v+"px");
+const sizer=(k,t)=>`<label class="size"><span>${t}</span><input type="range" data-z="${k}" min="${SIZE[k][1]}" max="${SIZE[k][2]}" value="${size(k)}"></label>`;
+for(const k in SIZE)setSize(k,size(k));
+function bindSize(){app.querySelectorAll("[data-z]").forEach(r=>r.oninput=()=>{setSize(r.dataset.z,r.value);try{localStorage.setItem("quran-"+r.dataset.z,r.value)}catch(e){}})}
+const player=new Audio();let playing=null;
+const pad=n=>String(n).padStart(3,"0");
+const ayahUrl=a=>`https://verses.quran.com/Alafasy/mp3/${pad(a.s)}${pad(a.v)}.mp3`;
+function pauseIcon(b){b.innerHTML=svg('<path d="M9 5v14M15 5v14"/>');b.setAttribute("aria-label","থামান")}
+function toggle(){const b=playing.btn;if(player.paused){player.play().catch(()=>{});pauseIcon(b)}else{player.pause();b.innerHTML=playing.label;b.removeAttribute("aria-label")}}
+function stop(){player.pause();player.onended=null;if(playing){playing.btn.removeAttribute("aria-label");playing.btn.innerHTML=playing.label;playing.el?.classList.remove("on");playing=null}}
+function play(url,btn,label,el,next){stop();playing={btn,label,el};pauseIcon(btn);el?.classList.add("on");player.src=url;player.onended=()=>{stop();next?.()};player.play().catch(()=>{stop();btn.textContent="অডিও চলেনি"})}
+function playAll(list,i,btn){const el=app.querySelectorAll("article")[i];if(!list[i])return;el.scrollIntoView({behavior:"smooth"});play(ayahUrl(list[i]),btn,ALL,el,()=>playAll(list,i+1,btn))}
+async function words(a,box){
+ if(box.childElementCount){box.innerHTML="";return}
+ box.textContent="লোড হচ্ছে…";
+ try{const r=await fetch(`https://api.quran.com/api/v4/verses/by_key/${a.s}:${a.v}?language=bn&words=true&word_fields=text_uthmani`);
+  const list=(await r.json()).verse.words.filter(w=>w.char_type_name==="word");
+  box.innerHTML=list.map(w=>`<button><b>${esc(w.text_uthmani)}</b><small>${esc(w.translation?.text||"")}</small></button>`).join("");
+  box.querySelectorAll("button").forEach((b,i)=>b.onclick=()=>{stop();if(list[i].audio_url){player.src="https://audio.qurancdn.com/"+list[i].audio_url;player.play().catch(()=>{})}})
+ }catch(e){box.textContent="শব্দার্থ লোড করা যায়নি"}}
+async function route(){
+ stop();
+ const h=location.hash.slice(2);scrollTo(0,0);
+ if(h==="h"||h.startsWith("h/"))return hadith(h);
+ if(h==="saved"){head("প্রিয় আয়াত",1);const l=saved();app.innerHTML=l.length?l.map(card).join(""):'<p class="muted">এখনো কোনো আয়াত সেভ করা হয়নি।</p>';bind(l,route);return}
+ const n=+h;
+ if(!n){head("কুরআন",0);app.innerHTML=tabs(0)+`<a class="fav" href="#/saved">${heart(true)} প্রিয় আয়াত</a><input id="q" placeholder="সূরার নাম বা নম্বর" aria-label="সূরা খুঁজুন"><div id="l"></div>`;
+  let info;try{info=(await get("/info.json")).chapters}catch(e){}
+  if(location.hash.slice(2))return;
+  const draw=q=>document.getElementById("l").innerHTML=S.map((s,i)=>s.includes(q)||String(i+1)===q||bn(i+1)===q?`<a class="row" href="#/${i+1}"><span>${bn(i+1)}। ${s}</span><span class="muted">${info?bn(info[i].verses.length)+" আয়াত":""}</span></a>`:"").join("");
+  draw("");document.getElementById("q").oninput=e=>draw(e.target.value.trim());return}
+ head(S[n-1],1);app.innerHTML='<p class="muted">লোড হচ্ছে…</p>';
+ try{
+  const [ar,tr,info]=await Promise.all([get(`/editions/ara-quranuthmanihaf/${n}.json`),get(`/editions/ben-muhiuddinkhan/${n}.json`),get("/info.json").catch(()=>null)]);
+  if(location.hash.slice(2)!==h)return;
+  const list=ar.chapter.map((x,i)=>({s:n,v:x.verse,ar:x.text,bn:tr.chapter[i].text,juz:info?.chapters[n-1].verses[i].juz}));
+  app.innerHTML=`${sizer("as","আরবি ফন্ট")}${sizer("bs","বাংলা ফন্ট")}<button id="all" style="margin-bottom:14px;width:100%">${ALL}</button><div class="bar"><button class="lang" data-l="ar" aria-pressed="true">আরবি</button><button class="lang" data-l="bn" aria-pressed="true">বাংলা</button><input id="j" type="number" min="1" max="${list.length}" placeholder="আয়াত নং" aria-label="আয়াতে যান" style="margin:0;min-width:0"></div>${list.map(card).join("")}`;
+  bind(list);bindSize();
+  const all=document.getElementById("all");all.onclick=()=>{if(playing?.btn===all)toggle();else playAll(list,0,all)};
+  app.querySelectorAll("[data-l]").forEach(b=>b.onclick=()=>{const on=b.getAttribute("aria-pressed")!=="true";b.setAttribute("aria-pressed",on);app.querySelectorAll(`[data-k=${b.dataset.l}]`).forEach(e=>e.hidden=!on)});
+  document.getElementById("j").onchange=e=>app.querySelectorAll("article")[e.target.value-1]?.scrollIntoView();
+ }catch(e){app.innerHTML='<p class="muted">লোড করা যায়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন।</p><button onclick="route()">আবার চেষ্টা</button>'}}
+onhashchange=route;route();
+</script></body></html>
