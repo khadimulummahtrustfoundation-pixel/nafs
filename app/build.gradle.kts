@@ -51,6 +51,8 @@ dependencies {
     // ভার্সন চেক: Firebase Remote Config + দিনে একবার WorkManager ব্যাকগ্রাউন্ড কাজ
     implementation("com.google.firebase:firebase-config")
     implementation("androidx.work:work-runtime:2.9.1")
+    // APK শেয়ার: FileProvider
+    implementation("androidx.core:core:1.13.1")
 }
 
 // google-services.json (Firebase Console থেকে নামানো) app/ ফোল্ডারে থাকলে তবেই plugin চালু হয়;
