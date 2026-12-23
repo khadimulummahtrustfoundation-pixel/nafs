@@ -10,16 +10,14 @@ import android.content.res.ColorStateList
 import android.os.Process
 import android.provider.Settings
 import android.view.Gravity
-import android.view.MotionEvent
 import android.view.View
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
-import android.widget.ScrollView
 import java.util.Calendar
 import kotlin.math.roundToInt
 
-/** আজকের অ্যাপ ব্যবহারের সময়: ছোট কার্ড, তালিকা ভেতরে স্ক্রল হয় */
+/** আজকের অ্যাপ ব্যবহারের সময়: আলাদা পেইজে পুরো তালিকা */
 object ScreenTime {
     private fun allowed(c: Context): Boolean {
         val ops = c.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
@@ -71,27 +69,22 @@ object ScreenTime {
         val c: Context = a
         val card = Ui.dcard(c)
         val ok = allowed(c)
-        card.addView(Ui.sectionHeader(c, "apps", "অ্যাপ ব্যবহারের সময়"))
-        card.addView(Ui.toggleRow(c, "key", "ব্যবহারের তথ্য দেখার অনুমতি", if (ok) null else "স্ক্রিন টাইম দেখতে চালু করুন", ok) {
-            try { a.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) } catch (e: Exception) {}
-        })
-        if (!ok) return card
+        card.addView(Ui.sectionHeader(c, "time", "অ্যাপ ব্যবহারের সময়"))
+        // অনুমতি না থাকলেই শুধু সুইচ দেখাবে
+        if (!ok) {
+            card.addView(Ui.toggleRow(c, "key", "ব্যবহারের তথ্য দেখার অনুমতি", "স্ক্রিন টাইম দেখতে চালু করুন", false) {
+                try { a.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) } catch (e: Exception) {}
+            })
+            return card
+        }
 
         val list = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }
-        val scroll = object : ScrollView(c) {
-            override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
-                // ভেতরের তালিকা স্ক্রল করার সময় বাইরের পেজ যেন না নড়ে
-                if (canScrollVertically(1) || canScrollVertically(-1)) parent.requestDisallowInterceptTouchEvent(true)
-                return super.onInterceptTouchEvent(ev)
-            }
-        }
-        scroll.addView(list)
         val total = Ui.dtext(c, "…", 22f, true, Ui.TXT)
         val strip = LinearLayout(c)
         card.addView(Ui.dtext(c, "আজ মোট", 12f, false, Ui.TXT2))
         card.addView(total)
         card.addView(strip, LinearLayout.LayoutParams(-1, Ui.dp(c, 10)).apply { topMargin = Ui.dp(c, 8); bottomMargin = Ui.dp(c, 6) })
-        card.addView(scroll)
+        card.addView(list)
 
         Thread {
             val pm = c.packageManager
@@ -136,10 +129,6 @@ object ScreenTime {
                             LinearLayout.LayoutParams(Ui.dp(c, 34), Ui.dp(c, 34)))
                         addView(mid, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = Ui.dp(c, 10) })
                     })
-                }
-                // ৫টির বেশি হলে ঠিক ৫ সারির সমান উচ্চতা, বাকিটা স্ক্রল
-                if (list.childCount > 5) list.post {
-                    scroll.layoutParams = scroll.layoutParams.apply { height = list.getChildAt(4).bottom }
                 }
             }
         }.start()

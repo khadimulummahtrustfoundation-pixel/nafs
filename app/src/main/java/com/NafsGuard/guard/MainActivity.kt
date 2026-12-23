@@ -633,12 +633,19 @@ class MainActivity : Activity() {
         pages[5].addView(PracticingMuslim.page(this))
 
         // ব্লক ট্যাব: তালিকায় শুধু সারি, চাপলে আলাদা পেইজ
+        pages[1].addView(ScreenTime.card(this), 0)   // প্রথম সারি: স্ক্রিন টাইম
         val cards = (0 until pages[1].childCount).map { pages[1].getChildAt(it) as LinearLayout }
         val sub = if (tab == 1) cards.getOrNull(subPage) else null
         if (sub != null) {
             pages[1].removeView(sub)
             root.removeAllViews()
-            root.addView(Ui.dlink(c, "← ফিরে যান") { closeSub() })
+            root.addView(LinearLayout(c).apply {
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                setPadding(0, Ui.dp(c, 8), Ui.dp(c, 12), Ui.dp(c, 8))
+                addView(Ui.tile(c, "back", 38), LinearLayout.LayoutParams(Ui.dp(c, 38), Ui.dp(c, 38)))
+                addView(Ui.dtext(c, "ফিরে যান", 16f, true, Ui.NEON), LinearLayout.LayoutParams(-2, -2).apply { marginStart = Ui.dp(c, 10) })
+                setOnClickListener { closeSub() }
+            }, LinearLayout.LayoutParams(-2, -2))
             root.addView(sub)
         } else {
             cards.forEachIndexed { i, card ->
@@ -646,11 +653,13 @@ class MainActivity : Activity() {
                 for (j in 1 until card.childCount) card.getChildAt(j).visibility = android.view.View.GONE
                 head.addView(Ui.dtext(c, "›", 20f, true, Ui.TXT2), LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = Ui.dp(c, 10) })
-                head.minimumHeight = Ui.dp(c, 34)
+                // সুরক্ষা পেইজের মতো রঙিন টাইল আইকন
+                head.removeViewAt(0)
+                head.addView(Ui.tile(c, head.tag as String), 0, LinearLayout.LayoutParams(Ui.dp(c, 42), Ui.dp(c, 42)))
+                head.setPadding(0, 0, 0, 0)
                 head.setOnClickListener { openSub(i) }
                 card.setOnClickListener { openSub(i) }
             }
-            pages[1].addView(ScreenTime.card(this), 0)   // ব্লক ট্যাবের শুরুতে স্ক্রিন টাইম
             root.addView(pages[tab])
         }
 

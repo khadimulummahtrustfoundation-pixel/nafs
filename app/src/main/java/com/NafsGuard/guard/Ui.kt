@@ -241,6 +241,8 @@ object Ui {
             "block" to (R.drawable.ic_block to RED),
             "edit" to (R.drawable.ic_edit to NEON),
             "calc" to (R.drawable.ic_calc to NEON),
+            "time" to (R.drawable.ic_time to AMBER),
+            "back" to (R.drawable.ic_back to NEON),
             "movie" to (R.drawable.ic_movie to SKY),
             "camera" to (R.drawable.ic_camera to PINK),
             "play" to (R.drawable.ic_play to RED),
@@ -299,7 +301,7 @@ object Ui {
         return FrameLayout(c).apply {
             background = GradientDrawable().apply {
                 cornerRadius = dp(c, size * 13 / 42).toFloat()
-                setColor(withAlpha(col, 38)); setStroke(dp(c, 1), withAlpha(col, 71))
+                setColor(withAlpha(col, 72)); setStroke(dp(c, 1), withAlpha(col, 140))
             }
             addView(ImageView(c).apply { setImageResource(res); setColorFilter(col) },
                 FrameLayout.LayoutParams(dp(c, size / 2), dp(c, size / 2), Gravity.CENTER))
@@ -308,6 +310,7 @@ object Ui {
 
     // সেকশন হেডার: আইকন + শিরোনাম + ডানে ছোট কাউন্ট-ট্যাগ (যেমন "৪ / ৫ চালু")
     fun sectionHeader(c: Context, key: String, title: String, count: String? = null) = LinearLayout(c).apply {
+        tag = key
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         setPadding(0, 0, 0, dp(c, 4))
