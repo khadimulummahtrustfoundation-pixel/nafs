@@ -292,6 +292,18 @@ class MainActivity : Activity() {
     private fun bn(n: Int) = n.toString().map { "০১২৩৪৫৬৭৮৯"[it - '0'] }.joinToString("")
     private var mainScroll: ScrollView? = null
 
+    private var subPage = -1          // ব্লক ট্যাবের খোলা পেইজ (-1 = তালিকা)
+    private var nextY: Int? = null
+    private var listY = 0
+
+    private fun openSub(i: Int) { listY = mainScroll?.scrollY ?: 0; subPage = i; nextY = 0; build() }
+    private fun closeSub() { subPage = -1; nextY = listY; build() }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        if (tab == 1 && subPage >= 0) closeSub() else @Suppress("DEPRECATION") super.onBackPressed()
+    }
+
     private fun build() {
         val c: Context = this
         val locked = Prefs.locked(c)
@@ -308,45 +320,49 @@ class MainActivity : Activity() {
             val p = Ui.dp(c, 16); setPadding(p, Ui.dp(c, 24), p, p)
         }
 
-        // উপরের সারি: ভাষা (মাঝে), ডানে প্রোফাইল ও নোটিফিকেশন আইকন
-        root.addView(LinearLayout(c).apply {
-            gravity = android.view.Gravity.CENTER_VERTICAL
-            addView(Ui.languageSelector(c) { build() }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            addView(ProfilePhoto.view(c, 42).apply {
-                contentDescription = if (Prefs.language(c) == "en") "Profile" else "প্রোফাইল"
-                setOnClickListener { startActivity(Intent(c, ProfileActivity::class.java)) }
+        // লোগো, প্রোফাইল, নোটিফিকেশন ও স্ট্যাটাস শুধু সুরক্ষা ট্যাবে
+        if (tab == 0) {
+            // উপরের সারি: ভাষা (মাঝে), ডানে প্রোফাইল ও নোটিফিকেশন আইকন
+            root.addView(LinearLayout(c).apply {
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                addView(Ui.languageSelector(c) { build() }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                addView(ProfilePhoto.view(c, 42).apply {
+                    contentDescription = if (Prefs.language(c) == "en") "Profile" else "প্রোফাইল"
+                    setOnClickListener { startActivity(Intent(c, ProfileActivity::class.java)) }
+                })
+                addView(android.widget.ImageView(c).apply {
+                    setImageResource(R.drawable.ic_bell)
+                    setColorFilter(Ui.NEON)
+                    scaleType = android.widget.ImageView.ScaleType.CENTER_INSIDE
+                    val ip = Ui.dp(c, 10); setPadding(ip, ip, ip, ip)
+                    contentDescription = Lang.t(c, "বার্তা ও নোটিশ")
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(Ui.CARD); setStroke(Ui.dp(c, 1), Ui.CARD_STROKE)
+                    }
+                    layoutParams = LinearLayout.LayoutParams(Ui.dp(c, 42), Ui.dp(c, 42)).apply { marginStart = Ui.dp(c, 8) }
+                    setOnClickListener { showNoticesDialog() }
+                })
             })
-            addView(android.widget.ImageView(c).apply {
-                setImageResource(R.drawable.ic_bell)
-                setColorFilter(Ui.NEON)
-                scaleType = android.widget.ImageView.ScaleType.CENTER_INSIDE
-                val ip = Ui.dp(c, 10); setPadding(ip, ip, ip, ip)
-                contentDescription = Lang.t(c, "বার্তা ও নোটিশ")
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(Ui.CARD); setStroke(Ui.dp(c, 1), Ui.CARD_STROKE)
-                }
-                layoutParams = LinearLayout.LayoutParams(Ui.dp(c, 42), Ui.dp(c, 42)).apply { marginStart = Ui.dp(c, 8) }
-                setOnClickListener { showNoticesDialog() }
+            root.addView(Ui.heroLogo(c, 96))
+            root.addView(Ui.dtext(c, "NafsGuard", 24f, true, Ui.NEON).apply {
+                gravity = android.view.Gravity.CENTER
+                setOnClickListener { if (++taps >= 5) { taps = 0; Diag.show = !Diag.show; build() } }
             })
-        })
-        root.addView(Ui.heroLogo(c, 96))
-        root.addView(Ui.dtext(c, "NafsGuard", 24f, true, Ui.NEON).apply {
-            gravity = android.view.Gravity.CENTER
-            setOnClickListener { if (++taps >= 5) { taps = 0; Diag.show = !Diag.show; build() } }
-        })
-        root.addView(Ui.statusPill(c, allOk, if (allOk) "আপনি সুরক্ষিত আছেন" else "সুরক্ষা সম্পূর্ণ হয়নি"))
-        root.addView(Ui.progressBar(c, listOf(a11y, adminOn, battOk, vpnUp)))
-        root.addView(Ui.dtext(c,
-            "স্বাগতম, ${Prefs.name(c)}\n" + if (allOk) "নিরাপদ ও পরিচ্ছন্ন অনলাইন অভিজ্ঞতা উপভোগ করুন。" else "নিচের সুইচগুলো চালু করুন।",
-            14f, false, Ui.TXT2).apply { gravity = android.view.Gravity.CENTER })
+            root.addView(Ui.statusPill(c, allOk, if (allOk) "আপনি সুরক্ষিত আছেন" else "সুরক্ষা সম্পূর্ণ হয়নি"))
+            root.addView(Ui.progressBar(c, listOf(a11y, adminOn, battOk, vpnUp)))
+            root.addView(Ui.dtext(c,
+                "স্বাগতম, ${Prefs.name(c)}\n" + if (allOk) "নিরাপদ ও পরিচ্ছন্ন অনলাইন অভিজ্ঞতা উপভোগ করুন。" else "নিচের সুইচগুলো চালু করুন।",
+                14f, false, Ui.TXT2).apply { gravity = android.view.Gravity.CENTER })
 
 
-        // ফিচারগুলো ৫টি ট্যাবে ভাগ করা: সুরক্ষা | ব্লক | শব্দ | লক | ঝলক
-        val tabNames = listOf("সুরক্ষা", "ব্লক", "শব্দ", "লক", "আরও", "ইবাদত")
-        val tabIcons = listOf("shield", "block", "edit", "lock", "sparkle", "mosque")
+            // ফিচারগুলো ট্যাবে ভাগ করা
+        }
+
+        val tabNames = listOf("সুরক্ষা", "ব্লক", "হিসাব", "লক", "আরও", "ইবাদত")
+        val tabIcons = listOf("shield", "block", "calc", "lock", "sparkle", "mosque")
         val pages = List(tabNames.size) { LinearLayout(c).apply { orientation = LinearLayout.VERTICAL } }
-        // ৬টি ট্যাব দুই ঘরে (প্রতিটির নিজস্ব বর্ডার): উপরের ঘরে ৩টি, নিচের ঘরে ৩টি
+        // ৬টি ট্যাব দুই সারিতে: উপরে ৩টি, নিচে ৩টি
         fun tabBox(top: Int) = LinearLayout(c).apply {
             orientation = LinearLayout.HORIZONTAL
             val tp = Ui.dp(c, 4); setPadding(tp, tp, tp, tp)
@@ -589,9 +605,9 @@ class MainActivity : Activity() {
             wc.addView(Ui.wordRow(c, Ui.tile(c, "block", 34), w, !locked) { Prefs.removeWord(c, w); build() })
         }
         if (locked) wc.addView(Ui.note(c, "লক চালু থাকায় শব্দ মুছা যাবে না (যোগ করা যাবে)।"))
-        pages[2].addView(wc)
-
-        pages[2].addView(dm)
+        pages[1].addView(wc, 2)   // ক্রম: মিডিয়া, লিংক, শব্দ, ডোমেইন, ...
+        pages[1].addView(dm, 3)
+        // হিসাব ট্যাব (pages[2]) আপাতত খালি
 
         val pinCard = Pin.card(this) { build() }
 
@@ -616,7 +632,27 @@ class MainActivity : Activity() {
         // ইবাদত ট্যাব: Practicing Muslim (দৈনিক ইসলামী জীবনযাপন ট্র্যাকার)
         pages[5].addView(PracticingMuslim.page(this))
 
-        root.addView(pages[tab])
+        // ব্লক ট্যাব: তালিকায় শুধু সারি, চাপলে আলাদা পেইজ
+        val cards = (0 until pages[1].childCount).map { pages[1].getChildAt(it) as LinearLayout }
+        val sub = if (tab == 1) cards.getOrNull(subPage) else null
+        if (sub != null) {
+            pages[1].removeView(sub)
+            root.removeAllViews()
+            root.addView(Ui.dlink(c, "← ফিরে যান") { closeSub() })
+            root.addView(sub)
+        } else {
+            cards.forEachIndexed { i, card ->
+                val head = card.getChildAt(0) as LinearLayout
+                for (j in 1 until card.childCount) card.getChildAt(j).visibility = android.view.View.GONE
+                head.addView(Ui.dtext(c, "›", 20f, true, Ui.TXT2), LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = Ui.dp(c, 10) })
+                head.minimumHeight = Ui.dp(c, 34)
+                head.setOnClickListener { openSub(i) }
+                card.setOnClickListener { openSub(i) }
+            }
+            pages[1].addView(ScreenTime.card(this), 0)   // ব্লক ট্যাবের শুরুতে স্ক্রিন টাইম
+            root.addView(pages[tab])
+        }
 
         // স্ক্রল অবস্থান ধরে রাখা: build() বারবার ডাকলেও পেজ উপরে চলে যাবে না
         val sv = mainScroll
@@ -625,7 +661,8 @@ class MainActivity : Activity() {
             mainScroll = ns
             setContentView(ns)
         } else {
-            val y = sv.scrollY
+            val y = nextY ?: sv.scrollY
+            nextY = null
             sv.removeAllViews()
             sv.addView(root)
             sv.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {

@@ -129,6 +129,10 @@ object Lang {
     fun t(c: Context, value: String): String {
         if (Prefs.language(c) != "en" || value.isEmpty()) return value
         en[value]?.let { return it }
+        mapOf("আজ মোট" to "Today total", "← ফিরে যান" to "← Back", "হিসাব" to "Accounts", "অ্যাপ ব্যবহারের সময়" to "App screen time",
+            "ব্যবহারের তথ্য দেখার অনুমতি" to "Usage access permission",
+            "স্ক্রিন টাইম দেখতে চালু করুন" to "Turn on to see screen time",
+            "আজ এখনো কোনো হিসাব নেই" to "No usage yet today")[value]?.let { return it }
         if (Regex("^[০-৯]+ / [০-৯]+ চালু$").matches(value)) return enDigits(value.replace(" চালু", " on"))
         if (Regex("^[০-৯]+টি$").matches(value)) return enDigits(value.removeSuffix("টি"))
         if (value.startsWith("অ্যাপ সংস্করণ:")) return value.replace("অ্যাপ সংস্করণ:", "App version:").replace("(কোড ", "(Code ")

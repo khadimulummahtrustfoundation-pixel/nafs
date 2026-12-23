@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
 import android.widget.*
 
@@ -239,6 +240,7 @@ object Ui {
             "key" to (R.drawable.ic_key to VIOLET),
             "block" to (R.drawable.ic_block to RED),
             "edit" to (R.drawable.ic_edit to NEON),
+            "calc" to (R.drawable.ic_calc to NEON),
             "movie" to (R.drawable.ic_movie to SKY),
             "camera" to (R.drawable.ic_camera to PINK),
             "play" to (R.drawable.ic_play to RED),
@@ -322,7 +324,35 @@ object Ui {
     }
 
     // তথ্য/সতর্কতা নোট বক্স
-    fun note(c: Context, s: String, warn: Boolean = false) = LinearLayout(c).apply {
+    private val openNotes = HashSet<String>()   // build() আবার হলেও খোলা info খোলা থাকে
+
+    /** সতর্কবার্তা সবসময় দেখা যায়; সাধারণ info চাপলে খোলে, আবার চাপলে বন্ধ হয় */
+    fun note(c: Context, s: String, warn: Boolean = false): LinearLayout {
+        val box = noteBox(c, s, warn)
+        if (warn) return box
+        val label = TextView(c).apply { textSize = 12f; setTextColor(CYAN); typeface = tf(c, true) }
+        val head = LinearLayout(c).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(c, 4), dp(c, 7), dp(c, 10), dp(c, 7))
+            addView(iconView(c, "info", 16, CYAN), LinearLayout.LayoutParams(dp(c, 16), dp(c, 16)).apply { marginEnd = dp(c, 6) })
+            addView(label)
+        }
+        fun render() {
+            val open = s in openNotes
+            label.text = (if (Prefs.language(c) == "en") "Info" else "তথ্য") + if (open) "  ▴" else "  ▾"
+            box.visibility = if (open) View.VISIBLE else View.GONE
+        }
+        head.setOnClickListener { if (!openNotes.remove(s)) openNotes.add(s); render() }
+        render()
+        return LinearLayout(c).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            addView(head, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            addView(box)
+        }
+    }
+
+    private fun noteBox(c: Context, s: String, warn: Boolean) = LinearLayout(c).apply {
         orientation = LinearLayout.HORIZONTAL
         setPadding(dp(c, 11), dp(c, 10), dp(c, 11), dp(c, 10))
         background = GradientDrawable().apply {
