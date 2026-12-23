@@ -114,7 +114,7 @@ object SafetyCard {
         }
     }
 
-    private fun alertCard(c: Context) = LinearLayout(c).apply {
+    private fun alertCard(c: Context, call: Boolean) = LinearLayout(c).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER_HORIZONTAL
         setPadding(Ui.dp(c, 20), Ui.dp(c, 26), Ui.dp(c, 20), Ui.dp(c, 20))
@@ -147,13 +147,16 @@ object SafetyCard {
         addView(line("সাবধান থাকুন", 26f, true, Ui.NEON), full(4))
         addView(warnBox("আপনার OTP, PIN, PASSWORD কাউকে বলবেন না।", "ব্যাংক বা মোবাইল ব্যাংকিংয়ের লোক পরিচয় দিলেও না।"), full(14))
         addView(warnBox("অচেনা লিংকে LINK CLICK করবেন না।", null), full(10))
+        // শুধু কল অ্যাপে
+        if (call) addView(warnBox("অপরিচিত কেউ আপনার ফোন থেকে কাউকে কল দিতে চাইলে বিরত থাকুন।",
+            "তবুও দিলে ফোনটি নিজের সামনে রাখুন। নাহলে OTP চুরি হতে পারে।"), full(10))
         addView(line("অসতর্ক হলে তথ্য ও টাকা চুরি বা অ্যাকাউন্ট হ্যাক হতে পারে।", 14.5f, false, Ui.AMBER), full(14))
         addView(Ui.dbutton(c, "বুঝেছি") { dismiss(c) }, full(16))
     }
 
     private fun show(c: Context, call: Boolean) {
         // ছোট স্ক্রিনেও যেন বাটন পর্যন্ত যাওয়া যায়, তাই স্ক্রল
-        val scroll = ScrollView(c).apply { isVerticalScrollBarEnabled = false; addView(alertCard(c)) }
+        val scroll = ScrollView(c).apply { isVerticalScrollBarEnabled = false; addView(alertCard(c, call)) }
         // কার্ডের বাইরে স্পর্শ আটকায় না, যাতে কল ধরা বা অ্যাপ ব্যবহার বন্ধ না হয়
         val box = FrameLayout(c).apply { val m = Ui.dp(c, 14); setPadding(m, 0, m, 0); addView(scroll) }
         val lp = WindowManager.LayoutParams(

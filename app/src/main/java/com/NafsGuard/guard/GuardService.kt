@@ -663,6 +663,7 @@ class GuardService : AccessibilityService() {
         if (e.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             try { bankCheck(pkg) } catch (x: Throwable) {}
             try { if (!isBlacklisted(pkg)) SafetyCard.onWindow(this, pkg) } catch (x: Throwable) {}
+            try { LinkWarn.onWindow(this, pkg, e.className?.toString() ?: "", isBrowser(pkg)) } catch (x: Throwable) {}
             val cls = e.className?.toString() ?: ""
             if (cls.isNotEmpty() && !cls.startsWith("android")) {
                 lastWinPkg = pkg
@@ -789,6 +790,8 @@ class GuardService : AccessibilityService() {
                     showWarning(rootPkg)
                     return
                 }
+                // অ্যাড্রেস বারে লেখার সময় (focus) সতর্কতা নয়
+                if (!n.isFocused) LinkWarn.check(this, t)
             }
         }
     }
