@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>মাসনূন দুআ</title>
+<link href="https://fonts.googleapis.com/css2?family=Anek+Bangla:wght@400;500;600&family=Scheherazade+New:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:#050b08;color:#e4efe8;font:16px/1.75 "Anek Bangla",system-ui,sans-serif}
+header{position:sticky;top:0;background:#050b08;border-bottom:1px solid #1a2f25;padding:12px 16px;display:flex;gap:12px;align-items:center;z-index:2}
+h1{margin:0;font-size:20px;color:#4fd69c}main{max-width:760px;margin:auto;padding:16px}
+button,input{font:inherit;color:#e4efe8;background:#10201a;border:1px solid #1a2f25;border-radius:999px;padding:7px 16px}
+button svg,.row svg{vertical-align:-4px}
+#back{width:42px;height:42px;flex:none;padding:0;display:grid;place-items:center;border-radius:50%;background:linear-gradient(145deg,#18a06b,#0a5a3c);border-color:#2fbf86}
+input[type=search]{width:100%;border-radius:12px;margin-bottom:14px}
+.row{display:flex;justify-content:space-between;gap:10px;text-decoration:none;color:#4fd69c;background:#0b1611;border:1px solid #1a2f25;border-radius:14px;padding:12px 16px;margin-bottom:10px}
+.muted{color:#8aa497;font-size:14px}
+#l .row{align-items:center;gap:10px;padding:14px 16px;font-size:17px}#l .row>span:first-child{color:#e4efe8;font-weight:500}
+.count{flex:none;white-space:nowrap;background:#10291e;color:#4fd69c;border-radius:999px;padding:1px 12px;font-size:14px;font-weight:400}
+article{margin-bottom:22px;border-bottom:1px solid #1a2f25;padding-bottom:16px}h2{font-size:17px;color:#4fd69c}
+.card{background:#0b1611;border:1px solid #1a2f25;border-radius:12px;padding:14px 18px;margin:0 0 14px;white-space:pre-line}
+.ar{font:700 var(--as,30px)/2.3 "Scheherazade New",serif;color:#e9c46a;direction:rtl}
+.bn{font-size:var(--bs,17px)}
+.noar .ar,.noar .size.ars{display:none}#arbtn{margin-bottom:14px}
+.size{display:flex;gap:12px;align-items:center;margin-bottom:8px}.size span{flex:1}.size input{flex:2;padding:0;background:none;border:0;accent-color:#4fd69c}
+</style></head><body>
+<header><button id="back" aria-label="পেছনে" hidden></button><h1 id="title">মাসনূন দুআ</h1></header><main id="app"></main>
+<script>
+const B="https://raw.githubusercontent.com/islamicapi/masnun-dua/main";
+const app=document.getElementById("app"),back=document.getElementById("back");
+const bn=n=>String(n).replace(/\d/g,d=>"০১২৩৪৫৬৭৮৯"[d]);
+const esc=t=>String(t??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const svg=(d,f="none",c="#4fd69c")=>`<svg viewBox="0 0 24 24" width="20" height="20" fill="${f}" stroke="${c}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${d}</svg>`;
+const heart=on=>svg('<path d="M12 21C5 16 2 12.5 2 8.500A5.2 5.2 0 0 1 12 6a5.2 5.2 0 0 1 10 2.500C22 12.500 19 16 12 21z"/>',on?"#4fd69c":"none");
+const COPY=svg('<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H3V3h12v2"/>');
+const PLAY=svg('<path d="M7 4l13 8-13 8z"/>',"#4fd69c"),PAUSE=svg('<path d="M9 5v14M15 5v14"/>');
+back.innerHTML=svg('<path d="M15 5l-7 7 7 7"/>',"none","#eafff4");
+const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
+const cache={};
+async function get(p){if(!cache[p]){const r=await fetch(B+p);if(!r.ok)throw 1;cache[p]=await r.json()}return cache[p]}
+const SIZE={as:[30,22,60],bs:[17,13,32]};
+const setSize=(k,v)=>document.documentElement.style.setProperty("--"+k,v+"px");
+const size=k=>store.get("dua-"+k,SIZE[k][0]);
+for(const k in SIZE)setSize(k,size(k));
+const root=document.documentElement;
+root.classList.toggle("noar",store.get("dua-noar",false));
+const arLabel=()=>root.classList.contains("noar")?"আরবি দেখান":"আরবি লুকান";
+const sizer=(k,t)=>`<label class="size ${k}s"><span>${t}</span><input type="range" data-z="${k}" min="${SIZE[k][1]}" max="${SIZE[k][2]}" value="${size(k)}"></label>`;
+const player=new Audio();let playing=null;
+function stop(){player.pause();if(playing){playing.innerHTML=PLAY+" অডিও";playing=null}}
+player.onended=stop;
+function card(d){
+ const c=(t,cls="")=>t?`<p class="card ${cls}">${esc(t)}</p>`:"";
+ const h=d.hadith||{};
+ return `<article><h2>${esc(d.title)}</h2>${c(d.introduction,"bn")}${c(d.arabic,"ar")}${d.transliteration?c("উচ্চারণ: "+d.transliteration,"bn"):""}${d.translation?c("অর্থ: "+d.translation,"bn"):""}${c(h.arabic,"ar")}${c(h.translation,"bn")}${d.reference?`<p class="muted">রেফারেন্স: ${esc(d.reference)}</p>`:""}${d.audio?`<button data-p>${PLAY} অডিও</button> `:""}<button data-c aria-label="কপি">${COPY}</button> <button data-h aria-label="প্রিয়">${heart(store.get("dua-saved",[]).includes(d.dua_id))}</button></article>`}
+function show(list,after){
+ app.innerHTML=`<button id="arbtn">${arLabel()}</button>`+sizer("as","আরবি ফন্ট")+sizer("bs","বাংলা ফন্ট")+list.map(card).join("");
+ document.getElementById("arbtn").onclick=e=>{store.set("dua-noar",root.classList.toggle("noar"));e.currentTarget.textContent=arLabel()};
+ app.querySelectorAll("[data-z]").forEach(r=>r.oninput=()=>{setSize(r.dataset.z,r.value);store.set("dua-"+r.dataset.z,+r.value)});
+ app.querySelectorAll("article").forEach((el,i)=>{const d=list[i],p=el.querySelector("[data-p]");
+  if(p)p.onclick=()=>{if(playing===p){if(player.paused){player.play();p.innerHTML=PAUSE}else{player.pause();p.innerHTML=PLAY+" অডিও"}return}
+   stop();playing=p;p.innerHTML=PAUSE;player.src=B+"/audio/"+d.audio.split("/").pop();player.play().catch(()=>{if(playing===p){stop();p.textContent="অডিও চলেনি"}})};
+  el.querySelector("[data-c]").onclick=async e=>{const b=e.currentTarget,t=[d.title,d.arabic,d.transliteration,d.translation,d.hadith?.translation,d.reference].filter(Boolean).join("\n\n");
+   try{await navigator.clipboard.writeText(t)}catch(x){const q=document.createElement("textarea");q.value=t;document.body.append(q);q.select();const ok=document.execCommand("copy");q.remove();if(!ok)return}
+   b.innerHTML=svg('<path d="M20 6 9 17l-5-5"/>');setTimeout(()=>b.innerHTML=COPY,1500)};
+  el.querySelector("[data-h]").onclick=e=>{let l=store.get("dua-saved",[]);const on=!l.includes(d.dua_id);l=on?[d.dua_id,...l]:l.filter(x=>x!==d.dua_id);
+   if(!store.set("dua-saved",l))return;e.currentTarget.innerHTML=heart(on);if(after)after()}})}
+function rows(items){
+ app.innerHTML+=`<input type="search" id="q" placeholder="খুঁজুন" aria-label="খুঁজুন"><div id="l">${items.map(([h,t,m])=>`<a class="row" href="${h}"><span>${esc(t)}</span><span class="count">মোট ${esc(m)}</span></a>`).join("")}</div>`;
+ document.getElementById("q").oninput=e=>document.querySelectorAll("#l .row").forEach(a=>a.hidden=!a.textContent.includes(e.target.value.trim()))}
+async function route(){
+ stop();scrollTo(0,0);const now=location.hash,[kind,id]=now.slice(2).split("/");
+ const head=(t,up)=>{document.getElementById("title").textContent=t;back.hidden=!up;back.onclick=()=>location.hash=up};
+ head(kind==="saved"?"প্রিয় দুআ":"মাসনূন দুআ",kind?"#/":"");app.innerHTML='<p class="muted">লোড হচ্ছে…</p>';
+ const duas=ids=>Promise.all(ids.map(i=>get(`/translation/bn/dua_${i}.json`)));
+ try{
+  if(kind==="saved"){const list=await duas(store.get("dua-saved",[]));if(location.hash!==now)return;
+   if(list.length)show(list,route);else app.innerHTML='<p class="muted">এখনো কোনো দুআ সেভ করা হয়নি।</p>';return}
+  const [cats,subs]=await Promise.all([get("/categories/bn.json"),get("/sub-categories/bn.json")]);if(location.hash!==now)return;
+  if(kind==="c"){const c=cats.find(x=>x.url===id);head(c.name,"#/");app.innerHTML="";rows(subs.filter(s=>s.category===id).map(s=>["#/s/"+s.id,s.title,bn(s["dua-ids"].length)+"টি দুআ"]))}
+  else if(kind==="s"){const s=subs.find(x=>String(x.id)===id);head(s.title,"#/c/"+s.category);const list=await duas(s["dua-ids"]);if(location.hash===now)show(list)}
+  else{app.innerHTML=`<a class="row" href="#/saved"><span>${heart(true)} প্রিয় দুআ</span></a>`;rows(cats.map(c=>["#/c/"+c.url,c.name,c.meta]))}
+ }catch(e){app.innerHTML='<p class="muted">লোড করা যায়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন।</p><button onclick="route()">আবার চেষ্টা</button>'}}
+onhashchange=route;route();
+</script></body></html>
