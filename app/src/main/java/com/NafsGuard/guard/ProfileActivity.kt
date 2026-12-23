@@ -2,6 +2,7 @@ package com.NafsGuard.guard
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.graphics.*
@@ -13,6 +14,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.*
+import androidx.core.content.FileProvider
 import java.io.File
 
 /** প্রোফাইল ছবি: অ্যাপের নিজস্ব ফোল্ডারে থাকে, কোথাও আপলোড হয় না */
@@ -67,6 +69,7 @@ object ProfilePhoto {
 class ProfileActivity : Activity() {
     private val REQ_PHOTO = 41
     private var page = "home"
+    private var sharing = false
 
     private fun s(bn: String, en: String) = if (Prefs.language(this) == "en") en else bn
     private fun toast(t: String) = Toast.makeText(this, t, Toast.LENGTH_LONG).show()
@@ -120,6 +123,40 @@ class ProfileActivity : Activity() {
     }
 
     private fun support() = external(Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/rishadhossainmahib")))
+
+    // ফোনে ইনস্টল থাকা অ্যাপের APK-টাই cache-এ কপি করে শেয়ার (ইন্টারনেট লাগে না)
+    private fun shareApk() {
+        if (sharing) return
+        // ভাগ করা (split) APK হলে শুধু মূল ফাইল পাঠালে অন্য ফোনে ইনস্টল হবে না
+        if (!applicationInfo.splitSourceDirs.isNullOrEmpty()) {
+            toast(s("এই ইনস্টল থেকে APK শেয়ার করা যাচ্ছে না", "The APK cannot be shared from this install")); return
+        }
+        sharing = true
+        toast(s("APK তৈরি হচ্ছে…", "Preparing APK…"))
+        Thread {
+            val apk = try {
+                val dir = File(cacheDir, "share").apply { mkdirs() }
+                dir.listFiles()?.forEach { it.delete() }
+                val version = packageManager.getPackageInfo(packageName, 0).versionName
+                val tmp = File(dir, "apk.tmp")
+                File(applicationInfo.sourceDir).copyTo(tmp, overwrite = true)
+                File(dir, "NafsGuard-$version.apk").takeIf { tmp.renameTo(it) }
+            } catch (e: Exception) { null }
+            runOnUiThread {
+                sharing = false
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (apk == null) { toast(s("APK তৈরি করা গেল না। ফোনে জায়গা আছে কিনা দেখুন।", "Could not prepare the APK. Check free storage.")); return@runOnUiThread }
+                val uri = FileProvider.getUriForFile(this, "$packageName.share", apk)
+                val send = Intent(Intent.ACTION_SEND)
+                    .setType("application/vnd.android.package-archive")
+                    .putExtra(Intent.EXTRA_STREAM, uri)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                send.clipData = ClipData.newRawUri(apk.name, uri)
+                external(Intent.createChooser(send, s("শেয়ার Nafs Guard APK", "Share Nafs Guard APK"))
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+            }
+        }.start()
+    }
 
     private fun date(t: Long): String {
         if (t <= 0L) return "-"
@@ -235,6 +272,9 @@ class ProfileActivity : Activity() {
                     Prefs.setLanguage(this, if (i == 1) "en" else "bn"); build()
                 }.show()
             }))
+        root.addView(card(
+            row(R.drawable.ic_pf_share, s("শেয়ার Nafs Guard APK", "Share Nafs Guard APK"),
+                s("অ্যাপের ফাইল অন্যকে পাঠান", "Send the app file to others")) { shareApk() }))
         root.addView(card(
             row(R.drawable.ic_shield_check, s("প্রাইভেসি পলিসি", "Privacy Policy")) { go("privacy") },
             row(R.drawable.ic_pf_doc, s("শর্তাবলি", "Terms & Conditions")) { go("terms") },
