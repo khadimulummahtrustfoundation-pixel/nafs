@@ -715,8 +715,7 @@ class GuardService : AccessibilityService() {
                 try {
                     val root = rootInActiveWindow
                     if (root == null || root.packageName?.toString() != pkg) return@postDelayed
-                    if (ChatLock.picking(this)) ChatLock.capture(this, root, pkg)
-                    else if (ChatLock.matches(this, root)) {
+                    if (ChatLock.matches(this, root)) {
                         performGlobalAction(GLOBAL_ACTION_BACK)
                         toast("🔒 এই চ্যাট লক করা আছে")
                     }
