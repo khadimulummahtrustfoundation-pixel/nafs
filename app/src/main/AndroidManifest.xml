@@ -48,6 +48,11 @@
 
         <activity android:name=".RegisterActivity" android:exported="false" />
         <activity
+            android:name=".HisabActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
             android:name=".QuranActivity"
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout" />
