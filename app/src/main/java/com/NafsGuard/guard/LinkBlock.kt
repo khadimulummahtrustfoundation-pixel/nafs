@@ -25,6 +25,8 @@ object LinkBlock {
         "terabox.com", "terabox.app", "teraboxapp.com", "1024terabox.com", "1024tera.com",
         "terafileshare.com", "teraboxlink.com", "4funbox.com", "4funbox.co", "mirrobox.com",
         "nephobox.com", "momerybox.com", "tibibox.com",
+        // MEGA
+        "mega.nz", "mega.co.nz", "mega.io",
         // নির্দিষ্ট ব্লগ ও t.co শর্টলিংক (X/Twitter রিডাইরেক্ট)
         "aappllee0.blogspot.com", "t.co",
         // Messenger গ্রুপ ইনভাইট লিংক (m.me/j/..., m.me/join/...)
@@ -41,7 +43,7 @@ object LinkBlock {
     private val re = Regex(
         "(?<![a-z0-9-])(?:[a-z0-9-]+\\.)*(?:" + domains.joinToString("|") { Regex.escape(it) } + ")(?![a-z0-9-])" +
             "|(?<![a-z0-9-])[a-z0-9-]*terabox[a-z0-9-]*\\.[a-z]{2,}" +
-            "|(?:tg|whatsapp)://" +
+            "|(?:tg|whatsapp|mega)://" +
             // facebook.com/messages/join/..., messenger.com/join/... ইত্যাদি গ্রুপ-জয়েন লিংক
             "|(?<![a-z0-9-])(?:[a-z0-9-]+\\.)*(?:facebook|messenger|fb)\\.(?:com|me)/(?:messages/)?(?:join|j)/",
         RegexOption.IGNORE_CASE

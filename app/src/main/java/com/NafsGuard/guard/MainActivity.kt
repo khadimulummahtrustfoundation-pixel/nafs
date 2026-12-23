@@ -298,10 +298,11 @@ class MainActivity : Activity() {
 
     private fun openSub(i: Int) { listY = mainScroll?.scrollY ?: 0; subPage = i; nextY = 0; build() }
     private fun closeSub() { subPage = -1; nextY = listY; build() }
+    private fun goHome() { tab = 0; subPage = -1; saveTab(); nextY = 0; build() }
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        if (tab == 1 && subPage >= 0) closeSub() else @Suppress("DEPRECATION") super.onBackPressed()
+        if (tab == 1 && subPage >= 0) closeSub() else if (tab != 0) goHome() else @Suppress("DEPRECATION") super.onBackPressed()
     }
 
     private fun build() {
@@ -374,9 +375,13 @@ class MainActivity : Activity() {
         }
         val tabBoxes = listOf(tabBox(16), tabBox(8))
         tabNames.forEachIndexed { i, n ->
-            tabBoxes[i / 3].addView(Ui.tabItem(c, tabIcons[i], n, i == tab) { if (tab != i) { tab = i; saveTab(); build() } })
+            tabBoxes[i / 3].addView(Ui.tabItem(c, tabIcons[i], n, i == tab) {
+                if (i == 2) startActivity(Intent(c, HisabActivity::class.java))
+                else if (tab != i) { tab = i; saveTab(); nextY = 0; build() }
+            })
         }
-        tabBoxes.forEach { root.addView(it) }
+        if (tab == 0) tabBoxes.forEach { root.addView(it) }
+        else root.addView(Ui.backBar(c) { goHome() })
 
         val setup = Ui.dcard(c)
         setup.addView(Ui.sectionHeader(c, "shield", "সুরক্ষা সেটআপ", "${bn(listOf(a11y, adminOn, battOk, safe, Prefs.vpnAlways(c)).count { it })} / ৫ চালু"))
@@ -498,11 +503,11 @@ class MainActivity : Activity() {
         val lOn = Prefs.linkBlock(c)
         val lc = Ui.dcard(c)
         lc.addView(Ui.sectionHeader(c, "link", "লিংক ব্লক"))
-        lc.addView(Ui.toggleRow(c, "link", "Terabox / Telegram / WhatsApp লিংক বন্ধ", "এই লিংকে ক্লিক, কপি বা খোলা যাবে না", lOn) {
+        lc.addView(Ui.toggleRow(c, "link", "Terabox / Telegram / WhatsApp / MEGA লিংক বন্ধ", "এই লিংকে ক্লিক, কপি বা খোলা যাবে না", lOn) {
             toggleLink(lOn)
         })
         if (lOn && !a11y) lc.addView(Ui.note(c, "ক্লিক ও কপি ব্লক কাজ করতে ওপরের \"গার্ড\" চালু থাকতে হবে।", true))
-        lc.addView(Ui.note(c, if (lOn) "চালু করা সুইচ শুধু অ্যাডমিন বন্ধ করতে পারবেন।" else "চালু করলে এই তিন সাইটের লিংক ব্রাউজারে খুলবে না, ক্লিক করলে ব্লক হবে, আর কপি বা পেস্ট করা যাবে না। এটা শুধু আপনার ফোনেই চালু হবে।"))
+        lc.addView(Ui.note(c, if (lOn) "চালু করা সুইচ শুধু অ্যাডমিন বন্ধ করতে পারবেন।" else "চালু করলে এই সাইটগুলোর লিংক ব্রাউজারে খুলবে না, ক্লিক করলে ব্লক হবে, আর কপি বা পেস্ট করা যাবে না। এটা শুধু আপনার ফোনেই চালু হবে।"))
         pages[1].addView(lc)
 
         // নিজের ব্লক ডোমেইন
@@ -535,8 +540,8 @@ class MainActivity : Activity() {
         pages[1].addView(Blacklist.card(this, locked) { build() })
 
         val bOn = Prefs.imgBlurFeature(c)
-        val bc = Ui.dcard(c)
-        bc.addView(Ui.sectionHeader(c, "image", "স্ক্রিন ব্লার"))
+        val bc = mc
+        bc.addView(Ui.divider(c))
         bc.addView(Ui.toggleRow(c, "image", "সব অ্যাপে পুরো স্ক্রিন ব্লার", "⏻ বাটনে চাপলে পুরো স্ক্রিন ঘোলা হবে", bOn) {
             Prefs.setImgBlurFeature(c, !bOn)
             toast(if (!bOn) "স্ক্রিন ব্লার বাটন চালু হলো" + (if (!a11yOn()) "। গার্ড চালু না থাকলে কাজ করবে না" else "") else "স্ক্রিন ব্লার বাটন বন্ধ হলো")
@@ -544,7 +549,6 @@ class MainActivity : Activity() {
         })
         if (bOn && !a11y) bc.addView(Ui.note(c, "এটা কাজ করতে ওপরের \"গার্ড\" চালু থাকতে হবে।", true))
         bc.addView(Ui.note(c, "চালু করলে সব অ্যাপের স্ক্রিনে একটা ভাসমান ⏻ (পাওয়ার) বাটন আসবে, শুরুতে বন্ধ। প্রথমবার চাপলে গ্লাসি ব্লার চালু হবে এবং আড়াআড়ি ভলিউম ট্রে আসবে (ডানে ঘন, বামে হালকা)। এরপর চাপলে শুধু চালু/বন্ধ হবে। ঘনত্ব বদলাতে বাটন জোরে চেপে ধরুন। বাটন টেনে সরানো যাবে। Android 12+ ফোনে আসল ব্লার, পুরনো ফোনে ঘোলা কাঁচের পর্দা।"))
-        pages[1].addView(bc)
 
         val kc = Ui.dcard(c)
         kc.addView(Ui.sectionHeader(c, "refresh", "সবসময় চালু রাখুন"))
@@ -607,7 +611,7 @@ class MainActivity : Activity() {
         if (locked) wc.addView(Ui.note(c, "লক চালু থাকায় শব্দ মুছা যাবে না (যোগ করা যাবে)।"))
         pages[1].addView(wc, 2)   // ক্রম: মিডিয়া, লিংক, শব্দ, ডোমেইন, ...
         pages[1].addView(dm, 3)
-        Hisab.build(this, pages[2]) { build() }
+        pages[1].addView(ChatLock.card(this, locked, a11y) { build() }, 2)
 
         val pinCard = Pin.card(this) { build() }
 
@@ -639,13 +643,7 @@ class MainActivity : Activity() {
         if (sub != null) {
             pages[1].removeView(sub)
             root.removeAllViews()
-            root.addView(LinearLayout(c).apply {
-                gravity = android.view.Gravity.CENTER_VERTICAL
-                setPadding(0, Ui.dp(c, 8), Ui.dp(c, 12), Ui.dp(c, 8))
-                addView(Ui.tile(c, "back", 38), LinearLayout.LayoutParams(Ui.dp(c, 38), Ui.dp(c, 38)))
-                addView(Ui.dtext(c, "ফিরে যান", 16f, true, Ui.NEON), LinearLayout.LayoutParams(-2, -2).apply { marginStart = Ui.dp(c, 10) })
-                setOnClickListener { closeSub() }
-            }, LinearLayout.LayoutParams(-2, -2))
+            root.addView(Ui.backBar(c) { closeSub() })
             root.addView(sub)
         } else {
             cards.forEachIndexed { i, card ->

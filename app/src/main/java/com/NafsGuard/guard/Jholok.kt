@@ -162,7 +162,7 @@ object Jholok {
             ishT > 0 && now < ishT -> { cur = 3; curEnd = ishT; next = 4; nextT = ishT }
             else -> { cur = 4; curEnd = tomorrow[0]; next = 0; nextT = tomorrow[0] }                  // ইশা পরদিনের ফজর পর্যন্ত
         }
-        fun pName(i: Int) = if (bn) Reminders.PRAYER_BN[i] else Reminders.PRAYER_EN[i]
+        fun pName(i: Int) = if (bn) Reminders.nameBn(i) else Reminders.nameEn(i)
         val panelBg = GradientDrawable().apply { cornerRadius = Ui.dp(c, 18).toFloat(); setColor(Ui.withAlpha(Ui.NEON, 22)); setStroke(Ui.dp(c, 1), Ui.withAlpha(Ui.NEON, 80)) }
         val panel = LinearLayout(c).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
@@ -280,7 +280,7 @@ object Jholok {
             setTextColor(GOLD); gravity = Gravity.CENTER
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = Ui.dp(c, 4) })
         for ((ti, pi) in rows) {
-            val name = if (ti == 1) tr(c, "সূর্যোদয়", "Sunrise") else if (bn) Reminders.PRAYER_BN[pi] else Reminders.PRAYER_EN[pi]
+            val name = if (ti == 1) tr(c, "সূর্যোদয়", "Sunrise") else if (bn) Reminders.nameBn(pi) else Reminders.nameEn(pi)
             val isCur = pi >= 0 && pi == cur
             val isNext = pi >= 0 && (isCur || (cur < 0 && pi == next))
             times.addView(timeRow(c, WAKT_ICONS[ti], name, fmtTime(c, today[ti], tz, if (ti == 1) 6 else pi), isNext, if (isCur) tr(c, "ওয়াক্ত চলমান", "In progress") else null,

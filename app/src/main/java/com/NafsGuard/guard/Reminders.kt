@@ -87,7 +87,7 @@ object Reminders {
     const val CH_PRAYER = "jholok_prayer"
     const val CH_WATER = "jholok_water"
     const val CH_ADHAN_FAJR = "jholok_adhan_fajr_v1"     // সাউন্ড চ্যানেল তৈরির পর বদলানো যায় না, তাই আলাদা আইডি
-    const val CH_ADHAN = "jholok_adhan_v2"
+    const val CH_ADHAN = "jholok_adhan_v3"
     const val ACT_ALARM = "com.NafsGuard.guard.JHOLOK_ALARM"
     const val ACT_DONE = "com.NafsGuard.guard.JHOLOK_WATER_DONE"
     private const val REQ_PRAYER = 100   // ১০০–১০৪ (পরের ওয়াক্ত)
@@ -105,6 +105,12 @@ object Reminders {
     val PRAYER_BN = arrayOf("ফজর", "যোহর", "আসর", "মাগরিব", "ইশা")
     val PRAYER_BN_GEN = arrayOf("ফজরের", "যোহরের", "আসরের", "মাগরিবের", "ইশার")
     val PRAYER_EN = arrayOf("Fajr", "Dhuhr", "Asr", "Maghrib", "Isha")
+
+    // শুক্রবারে যোহরের জায়গায় জুমা
+    private fun jumuah(i: Int) = i == 1 && java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_WEEK) == java.util.Calendar.FRIDAY
+    fun nameBn(i: Int) = if (jumuah(i)) "জুমা" else PRAYER_BN[i]
+    fun genBn(i: Int) = if (jumuah(i)) "জুমার" else PRAYER_BN_GEN[i]
+    fun nameEn(i: Int) = if (jumuah(i)) "Jumu'ah" else PRAYER_EN[i]
 
     fun tzOf(id: String): TimeZone {
         val t = TimeZone.getTimeZone(id)
@@ -218,6 +224,7 @@ object Reminders {
 
     private fun channels(c: Context, nm: NotificationManager) {
         if (Build.VERSION.SDK_INT < 26) return
+        nm.deleteNotificationChannel("jholok_adhan_v2")   // পুরনো আজানের চ্যানেল
         nm.createNotificationChannel(NotificationChannel(CH_PRAYER, if (bn(c)) "নামাজের ওয়াক্ত (সাধারণ শব্দ)" else "Prayer times (default sound)", NotificationManager.IMPORTANCE_HIGH))
         nm.createNotificationChannel(NotificationChannel(CH_WATER, if (bn(c)) "পানি খাওয়ার রিমাইন্ডার" else "Water reminders", NotificationManager.IMPORTANCE_DEFAULT))
         val attrs = AudioAttributes.Builder()
@@ -247,7 +254,7 @@ object Reminders {
         channels(c, nm)
         val bn = bn(c)
         val title = if (bn) "নামাজের সময় হয়েছে" else "Prayer time"
-        val text = if (bn) "${PRAYER_BN_GEN[i]} নামাজ পড়ার ওয়াক্ত হয়েছে।" else "It is time for ${PRAYER_EN[i]} prayer."
+        val text = if (bn) "${genBn(i)} নামাজ পড়ার ওয়াক্ত হয়েছে।" else "It is time for ${nameEn(i)} prayer."
         val open = PendingIntent.getActivity(c, NID_PRAYER + i, Intent(c, LoginActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val adhan = !silent && JPrefs.adhanOn(c)

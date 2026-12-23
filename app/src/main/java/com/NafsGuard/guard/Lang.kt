@@ -47,7 +47,7 @@ object Lang {
         "যেমন: tiktok.com" to "e.g. tiktok.com", "ডোমেইন ব্লক করুন" to "Block domain",
         "সঠিক ডোমেইন দিন, যেমন tiktok.com" to "Enter a valid domain, such as tiktok.com",
         "লক চালু থাকায় ডোমেইন মুছা যাবে না (যোগ করা যাবে)।" to "Domains cannot be removed while the lock is active (you can still add).",
-        "লিংক ব্লক" to "Link Block", "Terabox / Telegram / WhatsApp লিংক বন্ধ" to "Block Terabox / Telegram / WhatsApp links",
+        "লিংক ব্লক" to "Link Block", "Terabox / Telegram / WhatsApp / MEGA লিংক বন্ধ" to "Block Terabox / Telegram / WhatsApp / MEGA links",
         "এই লিংকে ক্লিক, কপি বা খোলা যাবে না" to "These links cannot be opened, clicked or copied",
         "ক্লিক ও কপি ব্লক কাজ করতে ওপরের \"গার্ড\" চালু থাকতে হবে।" to "Turn on Guard above for click and copy blocking to work.",
         "সবসময় চালু রাখুন" to "Keep Protection Active", "ফোন ব্যাকগ্রাউন্ডে অ্যাপ বন্ধ করে দিলে সুরক্ষা থেমে যায়। নিচের সেটিংগুলো একবার করে দিন।" to "Protection may stop if the phone closes the app in the background. Configure these settings once.",
@@ -74,7 +74,7 @@ object Lang {
         "ব্রাউজারে ছবি/ভিডিও সার্চ করলে পেছনে যাবে" to "Returns back when image/video search opens in a browser",
         "এই লিংকে ক্লিক, কপি বা খোলা যাবে না" to "These links cannot be clicked, copied or opened",
         "চালু করলে Chrome, Firefox ইত্যাদি ব্রাউজারে Google/Bing/DuckDuckGo এর Images ও Videos সার্চ খুলবে না।" to "Blocks Images and Videos search on Google, Bing and DuckDuckGo in browsers such as Chrome and Firefox.",
-        "চালু করলে এই তিন সাইটের লিংক ব্রাউজারে খুলবে না, ক্লিক করলে ব্লক হবে, আর কপি বা পেস্ট করা যাবে না। এটা শুধু আপনার ফোনেই চালু হবে।" to "Blocks links from these three services in the browser. They cannot be opened, clicked, copied or pasted. This applies only to your phone.",
+        "চালু করলে এই সাইটগুলোর লিংক ব্রাউজারে খুলবে না, ক্লিক করলে ব্লক হবে, আর কপি বা পেস্ট করা যাবে না। এটা শুধু আপনার ফোনেই চালু হবে।" to "Blocks links from these three services in the browser. They cannot be opened, clicked, copied or pasted. This applies only to your phone.",
         "সুইচে চাপলে Android একবার VPN অনুমতি চাইবে, OK দিন। এটা শুধু নিরাপদ DNS-এর জন্য, আপনার ইন্টারনেট স্পিড বা ডেটা বদলায় না।" to "When you switch this on, Android will ask for VPN permission. Tap OK. It is only used for secure DNS and does not change your internet speed or data.",
         "লক চালু থাকায় সেইফ সার্চ Pro বন্ধ করা যাবে না" to "Safe Search Pro cannot be turned off while the lock is active",
         "আগে গার্ড ও অ্যাডমিন চালু করুন" to "Enable Guard and Device Admin first", "আগে ব্যাটারি সেভার থেকে NafsGuard বাদ দিন" to "Exclude NafsGuard from battery optimization first",
@@ -137,7 +137,7 @@ object Lang {
         if (Regex("^[০-৯]+টি$").matches(value)) return enDigits(value.removeSuffix("টি"))
         if (value.startsWith("অ্যাপ সংস্করণ:")) return value.replace("অ্যাপ সংস্করণ:", "App version:").replace("(কোড ", "(Code ")
         if (value.startsWith("চালু করলে Chrome, Firefox")) return "When enabled, Images and Videos search on Google, Bing and DuckDuckGo will be blocked in browsers such as Chrome and Firefox."
-        if (value.startsWith("চালু করলে এই তিন সাইটের লিংক")) return "When enabled, links from these three services will be blocked in the browser and cannot be copied or pasted. This applies only to this phone."
+        if (value.startsWith("চালু করলে এই সাইটগুলোর লিংক")) return "When enabled, links from these three services will be blocked in the browser and cannot be copied or pasted. This applies only to this phone."
         if (value.startsWith("চালু করলে Facebook/Instagram")) return "When enabled, NafsGuard will return to the previous screen when Reels on Facebook/Instagram or Shorts on YouTube are opened."
         if (value.startsWith("চালু করলে সেইফ সার্চ Pro VPN")) return "When enabled, Safe Search Pro VPN will restart automatically if it stops. On most phones, enable Settings → VPN → NafsGuard → Always-on VPN once."
         if (value.startsWith("খোলার সময়: ")) return value.replace("খোলার সময়:", "Unlock time:")

@@ -290,14 +290,14 @@ object Ui {
 
     fun iconView(c: Context, key: String, sizeDp: Int, tint: Int? = null) = ImageView(c).apply {
         val (res, col) = ICONS[key] ?: (R.drawable.ic_info to CYAN)
-        setImageResource(res); setColorFilter(tint ?: col)
+        setImageResource(res); setColorFilter(tint ?: NEON)
         layoutParams = LinearLayout.LayoutParams(dp(c, sizeDp), dp(c, sizeDp))
     }
 
     // রঙিন আইকন-টাইল: ১৫% রঙের ব্যাকগ্রাউন্ড + ২৮% রঙের বর্ডার
     fun tile(c: Context, key: String, size: Int = 42, color: Int? = null): FrameLayout {
         val (res, def) = ICONS[key] ?: (R.drawable.ic_info to CYAN)
-        val col = color ?: def
+        val col = NEON
         return FrameLayout(c).apply {
             background = GradientDrawable().apply {
                 cornerRadius = dp(c, size * 13 / 42).toFloat()
@@ -406,6 +406,15 @@ object Ui {
     }
 
     // ট্যাব বারের একটি আইটেম: ওপরে আইকন, নিচে লেখা
+    fun backBar(c: Context, onClick: () -> Unit) = LinearLayout(c).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(0, dp(c, 8), 0, dp(c, 8))
+        addView(tile(c, "back", 40), LinearLayout.LayoutParams(dp(c, 40), dp(c, 40)))
+        addView(dtext(c, "ফিরে যান", 16f, true, NEON), LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(c, 10) })
+        setOnClickListener { onClick() }
+    }
+
+    // ট্যাব বারের একটি আইটেম
     fun tabItem(c: Context, key: String, label: String, sel: Boolean, onClick: () -> Unit) = LinearLayout(c).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER_HORIZONTAL

@@ -259,7 +259,7 @@ class GuardService : AccessibilityService() {
     private val linkApps = setOf(
         "org.telegram.messenger", "org.telegram.messenger.web", "org.telegram.plus",
         "org.thunderdog.challegram", "com.whatsapp", "com.whatsapp.w4b", "com.dubox.drive",
-        "com.facebook.orca", "com.facebook.mlite"
+        "com.facebook.orca", "com.facebook.mlite", "mega.privacy.android.app"
     )
     @Volatile private var linkClickAt = 0L
     @Volatile private var linkClickDirect = false
@@ -646,6 +646,9 @@ class GuardService : AccessibilityService() {
         val src = e.source ?: return false
         return has(src, "NafsGuard")
     }
+    private var chatPending = false
+    private val chatHandler = android.os.Handler(android.os.Looper.getMainLooper())
+
     override fun onAccessibilityEvent(e: AccessibilityEvent) {
         if (!Prefs.loggedIn(this)) return
         val pkg = e.packageName?.toString() ?: return
@@ -659,6 +662,7 @@ class GuardService : AccessibilityService() {
         }
         if (e.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             try { bankCheck(pkg) } catch (x: Throwable) {}
+            try { if (!isBlacklisted(pkg)) SafetyCard.onWindow(this, pkg) } catch (x: Throwable) {}
             val cls = e.className?.toString() ?: ""
             if (cls.isNotEmpty() && !cls.startsWith("android")) {
                 lastWinPkg = pkg
@@ -704,6 +708,21 @@ class GuardService : AccessibilityService() {
             if (e.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) lastMediaScan = 0L
         }
         if (pkg == packageName) return
+        if (!chatPending && ChatLock.watched(this, pkg)) {
+            chatPending = true
+            chatHandler.postDelayed({
+                chatPending = false
+                try {
+                    val root = rootInActiveWindow
+                    if (root == null || root.packageName?.toString() != pkg) return@postDelayed
+                    if (ChatLock.picking(this)) ChatLock.capture(this, root, pkg)
+                    else if (ChatLock.matches(this, root)) {
+                        performGlobalAction(GLOBAL_ACTION_BACK)
+                        toast("🔒 এই চ্যাট লক করা আছে")
+                    }
+                } catch (x: Throwable) {}
+            }, 300)
+        }
         when (e.eventType) {
             AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED -> { checkInput(e.source, pkg); return }
             AccessibilityEvent.TYPE_VIEW_CLICKED -> {
@@ -1713,24 +1732,10 @@ class GuardService : AccessibilityService() {
         if (overlay != null) return
         val c: Context = this
         val wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
-        val card = LinearLayout(c).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            val p = Ui.dp(c, 24); setPadding(p, p, p, p)
-            background = GradientDrawable().apply {
-                setColor(Color.WHITE); cornerRadius = Ui.dp(c, 20).toFloat()
-            }
-        }
-        card.addView(ImageView(c).apply {
-            setImageResource(android.R.drawable.ic_dialog_alert)
-            setColorFilter(Color.parseColor("#C62828"))
-            layoutParams = LinearLayout.LayoutParams(Ui.dp(c, 72), Ui.dp(c, 72))
-        })
-        card.addView(Ui.text(c, "আল্লাহকে ভয় করুন।", 22f, true, Color.parseColor("#C62828"))
-            .apply { gravity = Gravity.CENTER })
-        card.addView(Ui.text(c, "আপাতত ফোনটা রেখে একটু পানি খান বা হাঁটাচলা করুন।", 16f)
-            .apply { gravity = Gravity.CENTER })
-        card.addView(Ui.button(c, "বন্ধ করুন") { dismissWarning(pkg) })
+        val card = SafetyCard.themed(c, "mosque", "আল্লাহকে ভয় করুন", listOf(
+            "“সে কি জানে না যে, আল্লাহ দেখছেন?”\nসূরা আল-আলাক, ৯৬:১৪",
+            "আপাতত ফোনটা রেখে একটু পানি খান বা হাঁটাচলা করুন।"
+        ), "বন্ধ করুন") { dismissWarning(pkg) }
         val m = Ui.dp(c, 28)
         val root = FrameLayout(c).apply {
             isClickable = true

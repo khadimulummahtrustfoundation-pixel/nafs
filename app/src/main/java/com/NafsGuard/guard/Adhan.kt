@@ -46,6 +46,9 @@ class AdhanService : Service() {
             private set
         /** ফুল-স্ক্রিন পেজ খোলা থাকলে, আজান থামলে সেটিও বন্ধ হয় */
         var onStopped: (() -> Unit)? = null
+        /** এখন যে ওয়াক্তের আজান বাজছে */
+        @Volatile var current = 0
+            private set
 
         /** চালু করা না গেলে false (তখন সাধারণ নোটিফিকেশন দেখানো হয়) */
         fun start(c: Context, prayer: Int): Boolean = try {
@@ -74,6 +77,7 @@ class AdhanService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action != ACT_PLAY) { stopSelf(); return START_NOT_STICKY }
         val i = intent.getIntExtra("idx", 0).coerceIn(0, 4)
+        current = i
         playing = true
         try {
             val n = notification(i)
@@ -93,14 +97,14 @@ class AdhanService : Service() {
             (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(
                 NotificationChannel(CH, if (bn) "নামাজের আজান অ্যালার্ম" else "Prayer adhan alarm", NotificationManager.IMPORTANCE_HIGH)
                     .apply { setSound(null, null) })
-        val screen = PendingIntent.getActivity(this, NID,
+        val screen = PendingIntent.getActivity(this, NID + 10 + i,
             Intent(this, AdhanActivity::class.java).putExtra("idx", i).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val stop = PendingIntent.getService(this, NID + 1, Intent(this, AdhanService::class.java).setAction(ACT_STOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CH)
         else Notification.Builder(this).setPriority(Notification.PRIORITY_MAX)
-        b.setContentTitle(if (bn) "${Reminders.PRAYER_BN_GEN[i]} ওয়াক্ত হয়েছে" else "Time for ${Reminders.PRAYER_EN[i]} prayer")
+        b.setContentTitle(if (bn) "${Reminders.genBn(i)} ওয়াক্ত হয়েছে" else "Time for ${Reminders.nameEn(i)} prayer")
             .setContentText(if (bn) "আজান বাজছে" else "Adhan is playing")
             .setSmallIcon(R.drawable.ic_moon).setOngoing(true)
             .setCategory(Notification.CATEGORY_ALARM).setVisibility(Notification.VISIBILITY_PUBLIC)
@@ -196,7 +200,7 @@ class AdhanActivity : Activity() {
             WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
-        val i = intent.getIntExtra("idx", 0).coerceIn(0, 4)
+        val i = if (AdhanService.playing) AdhanService.current else intent.getIntExtra("idx", 0).coerceIn(0, 4)
         val bn = Reminders.bn(this)
         fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
         fun label(t: String, size: Float, color: String) = TextView(this).apply {
@@ -208,7 +212,7 @@ class AdhanActivity : Activity() {
             setBackgroundColor(Color.parseColor("#0B2A20"))
             setPadding(dp(28), dp(28), dp(28), dp(28))
             addView(label("اللّٰهُ أَكْبَرُ", 36f, "#E9C46A"))
-            addView(label(if (bn) Reminders.PRAYER_BN[i] else Reminders.PRAYER_EN[i], 40f, "#FFFFFF"))
+            addView(label(if (bn) Reminders.nameBn(i) else Reminders.nameEn(i), 40f, "#FFFFFF"))
             addView(label(if (bn) "নামাজের ওয়াক্ত হয়েছে" else "It is time to pray", 18f, "#B7D3C6"))
             addView(Button(context).apply {
                 text = if (bn) "আজান বন্ধ করুন" else "Stop adhan"
@@ -217,6 +221,13 @@ class AdhanActivity : Activity() {
                 setOnClickListener { AdhanService.stop(this@AdhanActivity); finish() }
             }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(56)).apply { topMargin = dp(48) })
         })
+    }
+
+    // পেজটি আগে থেকে খোলা থাকলে নতুন ওয়াক্তের নাম দিয়ে আবার আঁকা হয়
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        recreate()
     }
 
     override fun onResume() {
