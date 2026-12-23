@@ -607,7 +607,7 @@ class MainActivity : Activity() {
         if (locked) wc.addView(Ui.note(c, "লক চালু থাকায় শব্দ মুছা যাবে না (যোগ করা যাবে)।"))
         pages[1].addView(wc, 2)   // ক্রম: মিডিয়া, লিংক, শব্দ, ডোমেইন, ...
         pages[1].addView(dm, 3)
-        // হিসাব ট্যাব (pages[2]) আপাতত খালি
+        Hisab.build(this, pages[2]) { build() }
 
         val pinCard = Pin.card(this) { build() }
 
