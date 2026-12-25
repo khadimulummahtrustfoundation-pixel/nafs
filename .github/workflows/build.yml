@@ -1,4 +1,4 @@
-name: Build APK
+Name: Build APK
 on:
   push:
     branches: [ main, master ]
@@ -15,10 +15,10 @@ jobs:
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: 8.7
+          gradle-version: 8.11.1
       - name: Build debug APK
         shell: bash
-        run: gradle assembleDebug --no-daemon --console=plain 2>&1 | tee build.log
+        run: gradle assembleFullDebug assemblePlayDebug --no-daemon --console=plain 2>&1 | tee build.log
       - name: Show errors
         if: failure()
         shell: bash
@@ -27,4 +27,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: NafsGuard-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: app/build/outputs/apk/full/debug/*.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NafsGuard-play-apk
+          path: app/build/outputs/apk/play/debug/*.apk
