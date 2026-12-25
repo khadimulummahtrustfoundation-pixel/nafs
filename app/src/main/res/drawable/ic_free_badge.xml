@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="100" android:viewportHeight="100">
+    <path android:fillColor="#10A510" android:fillType="evenOdd"
+        android:pathData="M94.00,50.00 Q101.47,57.40 92.22,62.40 Q97.30,71.60 87.02,73.79 Q89.30,84.05 78.81,83.25 Q78.11,93.75 68.28,90.02 Q64.65,99.89 56.26,93.55 Q50.00,102.00 43.74,93.55 Q35.35,99.89 31.72,90.02 Q21.89,93.75 21.19,83.25 Q10.70,84.05 12.98,73.79 Q2.70,71.60 7.78,62.40 Q-1.47,57.40 6.00,50.00 Q-1.47,42.60 7.78,37.60 Q2.70,28.40 12.98,26.21 Q10.70,15.95 21.19,16.75 Q21.89,6.25 31.72,9.98 Q35.35,0.11 43.74,6.45 Q50.00,-2.00 56.26,6.45 Q64.65,0.11 68.28,9.98 Q78.11,6.25 78.81,16.75 Q89.30,15.95 87.02,26.21 Q97.30,28.40 92.22,37.60 Q101.47,42.60 94.00,50.00z" />
+    <path android:fillColor="#FFFFFF" android:fillType="evenOdd"
+        android:pathData="M15,36h15v6h-8v5h7v6h-7v11h-7z" />
+    <path android:fillColor="#FFFFFF" android:fillType="evenOdd"
+        android:pathData="M33,36h10q6,0 6,8.5q0,5 -3,7l4,12.5h-7l-3,-10.5v10.5h-7z M40,42v6h2q2,0 2,-3t-2,-3z" />
+    <path android:fillColor="#FFFFFF" android:fillType="evenOdd"
+        android:pathData="M53,36h15v6h-8v5h7v6h-7v5h8v6h-15z" />
+    <path android:fillColor="#FFFFFF" android:fillType="evenOdd"
+        android:pathData="M71,36h15v6h-8v5h7v6h-7v5h8v6h-15z" />
+</vector>
