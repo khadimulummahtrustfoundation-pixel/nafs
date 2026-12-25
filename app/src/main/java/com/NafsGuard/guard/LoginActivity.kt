@@ -178,7 +178,7 @@ class LoginActivity : Activity() {
         val exp = if (expired) java.text.SimpleDateFormat("d MMMM yyyy, h:mm a", java.util.Locale("bn", "BD"))
             .format(java.util.Date(Prefs.expiryAt(c))) else ""
         return PendingUi.build(this, k, expired, Prefs.name(c), Prefs.phone(c), exp) {
-            try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/rishadhossainmahib"))) } catch (e: Exception) {}
+            ContactSheet.show(this@LoginActivity)
         }
     }
 
@@ -263,7 +263,7 @@ class LoginActivity : Activity() {
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = Ui.dp(c, 14) }
         setOnClickListener {
-            try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/rishadhossainmahib"))) } catch (e: Exception) {}
+            ContactSheet.show(this@LoginActivity)
         }
     }
 }

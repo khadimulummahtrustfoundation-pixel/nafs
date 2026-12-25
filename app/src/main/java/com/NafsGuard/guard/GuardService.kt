@@ -566,7 +566,7 @@ class GuardService : AccessibilityService() {
         val now = System.currentTimeMillis()
         if (now - lastBlock < 1200) return
         lastBlock = now
-        if (BuildConfig.PLAY) ReleaseGate.show(this) else Blocker.show(this)
+        Blocker.show(this)
     }
     // ---------- ফ্যাক্টরি রিসেট আটকানো (মেইন লক চালু থাকলে) ----------
     private val resetClassParts = listOf(
@@ -617,7 +617,7 @@ class GuardService : AccessibilityService() {
         if (now - lastSaverBlock < 1200) return true
         lastSaverBlock = now
         Diag.lastBlock = "power-saver:" + cls.substringAfterLast('.'); Diag.lastBlockAt = now
-        Blocker.flash(this, GLOBAL_ACTION_BACK, "লক চালু আছে", "এখন Ultra power saving চালু করা যাবে না।")
+        Blocker.flash(this, GLOBAL_ACTION_BACK, "লক চালু থাকা অবস্থায় Ultra power saving চালু করা যাবে না।")
         return true
     }
 

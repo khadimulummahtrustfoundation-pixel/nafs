@@ -71,6 +71,7 @@ object Update {
         box.addView(Ui.dbutton(c, "নতুন ভার্সন ডাউনলোড করুন") {
             try { act.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Prefs.updUrl(c).ifEmpty { SITE }))) } catch (e: Exception) {}
         })
+        box.addView(Ui.dbutton(c, "অ্যাডমিনের সাথে যোগাযোগ", outline = true) { ContactSheet.show(act) })
         if (locked) box.addView(Ui.dbutton(c, "পরে করব", outline = true) { dlg.dismiss() })
         dlg.show()
     }

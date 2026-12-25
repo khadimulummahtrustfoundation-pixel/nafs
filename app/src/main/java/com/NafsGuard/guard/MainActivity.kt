@@ -269,15 +269,20 @@ class MainActivity : Activity() {
         if (Prefs.expiryAt(c) <= Prefs.now(c)) {
             toast("অ্যাডমিন এখনো মেয়াদ নির্ধারণ করেননি বা মেয়াদ শেষ"); return
         }
-        AlertDialog.Builder(c)
-            .setTitle(Lang.t(this, "লক নিশ্চিত করুন"))
-            .setMessage(if (BuildConfig.PLAY) "${fmtDate(Prefs.expiryAt(c))} পর্যন্ত লক থাকবে। Nafs Guard বন্ধ বা আনইনস্টল করতে গেলে একটি পর্দা আসবে। মেয়াদ শেষ না হওয়া পর্যন্ত নিজে বন্ধ করতে পারবেন না; জরুরি প্রয়োজনে অ্যাডমিন খুলে দিতে পারবেন। আপনি সম্মত?" else Lang.t(c, "${fmtDate(Prefs.expiryAt(c))} পর্যন্ত আপনি অ্যাপ আনইন্সটল বা বন্ধ করতে পারবেন না। শুধু অ্যাডমিন খুলে দিলে বা মেয়াদ শেষ হলে খোলা যাবে। নিশ্চিত?"))
-            .setPositiveButton(Lang.t(this, "লক করুন")) { _, _ ->
-                Prefs.startLock(c); if (!BuildConfig.PLAY) Owner.applyLock(c); Watchdog.start(c)
-                tab = 3; saveTab(); build()
-                Countdown.showStarted(this, Prefs.lockUntil(c))
-            }
-            .setNegativeButton(Lang.t(this, "বাতিল"), null).show()
+        val release = if (BuildConfig.PLAY) "In an emergency, an admin can unlock it for you."
+            else "Only an admin can unlock it before then."
+        NafsDialog.show(this, "lock", "Confirm Lock", "Locked until ${fmtDate(Prefs.expiryAt(c))}",
+            listOf(
+                "You can't turn it off yourself" to "Nafs Guard stays on until the lock period ends.",
+                if (BuildConfig.PLAY) "Uninstall warning" to "A warning screen appears if you try to turn off or uninstall the app."
+                else "Uninstall protection" to "The app cannot be turned off or uninstalled during the lock.",
+                "Emergency unlock" to release
+            ),
+            "Do you agree to lock Nafs Guard?", "Lock Now", "Cancel") {
+            Prefs.startLock(c); if (!BuildConfig.PLAY) Owner.applyLock(c); Watchdog.start(c)
+            tab = 3; saveTab(); build()
+            Countdown.showStarted(this, Prefs.lockUntil(c))
+        }
     }
 
     private var taps = 0
@@ -622,7 +627,7 @@ class MainActivity : Activity() {
         val mainLockCard = Ui.dcard(c)
         mainLockCard.addView(Ui.sectionHeader(c, "lock", "মেইন লক"))
         mainLockCard.addView(Ui.toggleRow(c, "lock", "অ্যাপ ও আনইন্সটল লক", if (BuildConfig.PLAY) "গার্ড বন্ধ বা আনইনস্টল করতে গেলে সতর্ক পর্দা আসবে" else "মেয়াদ থাকা পর্যন্ত আনইন্সটল, গার্ড বন্ধ ও ফ্যাক্টরি রিসেট করা যাবে না", locked) {
-            if (locked) toast(if (BuildConfig.PLAY) "মেয়াদ শেষে খুলবে; জরুরি প্রয়োজনে অ্যাডমিনের সাথে যোগাযোগ করুন" else "লক শুধু অ্যাডমিন খুলে দিতে পারবেন বা মেয়াদ শেষে খুলবে") else startLockFlow()
+            if (locked) ContactSheet.show(this, if (BuildConfig.PLAY) "মেয়াদ শেষে খুলবে; জরুরি প্রয়োজনে যোগাযোগ করুন" else "লক শুধু অ্যাডমিন খুলে দিতে পারবেন বা মেয়াদ শেষে খুলবে") else startLockFlow()
         })
         if (locked) {
             mainLockCard.addView(Countdown.view(c, Prefs.lockUntil(c), Prefs.lockStart(c)))

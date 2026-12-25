@@ -1,5 +1,6 @@
 package com.NafsGuard.guard
 
+import android.widget.TextView
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.ClipData
@@ -122,7 +123,7 @@ class ProfileActivity : Activity() {
         }.show()
     }
 
-    private fun support() = external(Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/rishadhossainmahib")))
+    private fun support() = ContactSheet.show(this)
 
     // ফোনে ইনস্টল থাকা অ্যাপের APK-টাই cache-এ কপি করে শেয়ার (ইন্টারনেট লাগে না)
     private fun shareApk() {
@@ -220,8 +221,8 @@ class ProfileActivity : Activity() {
             addView(label(when (page) {
                 "account" -> s("অ্যাকাউন্টের তথ্য", "Account Information")
                 "sub" -> s("সাবস্ক্রিপশন", "Subscription Details")
-                "privacy" -> s("প্রাইভেসি পলিসি", "Privacy Policy")
-                "terms" -> s("শর্তাবলি", "Terms & Conditions")
+                "privacy" -> "Privacy Policy"
+                "terms" -> "Terms & Conditions"
                 "settings" -> s("সেটিংস", "Settings")
                 else -> s("প্রোফাইল", "Profile")
             }, 20f, true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = Ui.dp(c, 16) })
@@ -230,8 +231,8 @@ class ProfileActivity : Activity() {
         when (page) {
             "account" -> account(root)
             "sub" -> subscription(root)
-            "privacy" -> root.addView(Ui.note(c, s(PRIVACY_BN, PRIVACY_EN)))
-            "terms" -> root.addView(Ui.note(c, s(TERMS_BN, TERMS_EN)))
+            "privacy" -> legal(root, PRIVACY)
+            "terms" -> legal(root, TERMS)
             "settings" -> root.addView(Pin.card(this) { build() })
             else -> home(root)
         }
@@ -333,8 +334,50 @@ class ProfileActivity : Activity() {
     }
 
     // খসড়া লেখা: প্রকাশের আগে অ্যাপের মালিক যাচাই করবেন
-    private val PRIVACY_BN = "• প্রোফাইল ছবি, ইমেইল ও ঠিকানা শুধু আপনার ফোনে থাকে।\n\n• রেজিস্ট্রেশনের সময় নাম, ফোন নম্বর, নোটিফিকেশন টোকেন ও সময় আমাদের সার্ভারে জমা হয়।\n\n• খারাপ শব্দ ধরতে স্ক্রিনের লেখা ফোনেই পরীক্ষা করা হয়।\n\n• সেইফ সার্চ চালু থাকলে DNS অনুরোধ বাইরের DNS সেবায় যায়।\n\n• মসজিদ খুঁজলে আপনার অবস্থান মানচিত্র সেবায় পাঠানো হয়।\n\n• নোটিফিকেশন ও আপডেটের জন্য Google Firebase ব্যবহার হয়।"
-    private val PRIVACY_EN = "• Your profile photo, email and address stay only on your phone.\n\n• At registration, your name, phone number, notification token and time are saved on our server.\n\n• Screen text is checked for blocked words on the phone itself.\n\n• When Safe Search is on, DNS requests go to outside DNS services.\n\n• Mosque search sends your location to a map service.\n\n• Google Firebase is used for notifications and updates."
-    private val TERMS_BN = "• অ্যাপটি ক্ষতিকর কনটেন্ট থেকে বাঁচতে সাহায্য করে, তবে শতভাগ নিশ্চয়তা দেয় না।\n\n• মেইন লক চালু করলে মেয়াদ শেষ বা অ্যাডমিন খুলে না দেওয়া পর্যন্ত আনইনস্টল করা যায় না।\n\n• মেয়াদ শেষ হলে সুরক্ষা বন্ধ হয়ে যায়।\n\n• নিজের ফোনে, অথবা ব্যবহারকারীর সম্মতি বা অভিভাবকের দায়িত্বে ব্যবহার করুন।"
-    private val TERMS_EN = "• The app helps you avoid harmful content but cannot guarantee it blocks everything.\n\n• With Main Lock on, the app cannot be uninstalled until the period ends or an admin unlocks it.\n\n• Protection stops when your membership expires.\n\n• Use it on your own phone, with the user's consent, or as their guardian."
+    // পলিসি ও শর্তাবলি: প্রতিটি অংশ আলাদা কার্ডে, সরাসরি খোলা
+    private fun legal(root: LinearLayout, sections: List<Pair<String, String>>) {
+        val c: Context = this
+        for ((head, body) in sections) root.addView(Ui.dcard(c).apply {
+            addView(TextView(c).apply { text = head; textSize = 16f; typeface = Ui.tf(c, true); setTextColor(Ui.NEON) })
+            addView(TextView(c).apply {
+                text = body; textSize = 14f; typeface = Ui.tf(c, false); setTextColor(Ui.TXT2)
+                setLineSpacing(0f, 1.2f); setPadding(0, Ui.dp(c, 6), 0, Ui.dp(c, 3))
+            })
+        })
+    }
+
+    private val PRIVACY = listOf(
+        "Overview" to
+            "Nafs Guard helps you stay away from harmful content. This policy explains what the app uses, what stays on your phone and what leaves it.",
+        "Information we collect" to
+            "When you register, your name, phone number, notification token and the time of registration are saved on our server.",
+        "Stored only on your phone" to
+            "Your profile photo, email and address stay on your device.",
+        "Accessibility Service" to
+            "It reads on-screen text and the open app, and may check an image of the screen, to block harmful content. Screen text is checked on your phone.",
+        "VPN and Safe Search" to
+            "The app uses a local VPN to handle DNS requests (website lookups). These go to outside DNS providers, such as Kahf Guard, CleanBrowsing, Cloudflare or OpenDNS.",
+        "Location" to
+            "When you search for mosques, your location is sent to a map service (OpenStreetMap Overpass).",
+        "Third-party services" to
+            "Google Firebase is used for notifications and updates. Videos and links you open are handled by those services under their own policies.",
+        "Your choices" to
+            "You can turn permissions off in your phone settings when no lock is active. Some features will then stop working. To ask about or delete your data, contact us."
+    )
+    private val TERMS = listOf(
+        "Using the app" to
+            "By using Nafs Guard, you agree to these terms. Use it on your own phone, with the user's consent, or as their guardian.",
+        "No guarantee" to
+            "The app helps you avoid harmful content, but it cannot block everything. It may also block something by mistake.",
+        "Main Lock" to
+            "While Main Lock is on, you cannot turn off the protection yourself until the period ends or an admin unlocks it. Read the lock date carefully before you confirm.",
+        "Membership" to
+            "Protection stops when your membership or trial expires.",
+        "Permissions" to
+            "Protection depends on Accessibility, device admin, VPN and battery settings. If any of them is off, some features may not work.",
+        "Acceptable use" to
+            "Do not use the app to monitor or restrict someone without their knowledge or lawful authority.",
+        "Changes" to
+            "These terms and the privacy policy may be updated as the app changes."
+    )
 }

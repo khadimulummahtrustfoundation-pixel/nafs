@@ -12,27 +12,35 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.view.animation.DecelerateInterpolator
 import android.widget.Button
 import android.widget.FrameLayout
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.TextView
 
 /**
- * সুরক্ষার পর্দা (accessibility overlay)।
- * show(): আনইনস্টল সুরক্ষা। আগে পর্দা, ৩ সেকেন্ড টাইমার, তারপর বাটন বা ফোনের Back চাপলে Home।
- * flash(): অল্প সময় ঢেকে রেখে সাথে সাথে একটা কাজ (যেমন Back)।
- * দুটোই নিজে থেকে সরে যায়, ফোন কখনো আটকে থাকে না (ফোন কল ইত্যাদির জন্য)।
+ * সুরক্ষার একমাত্র পর্দা (accessibility overlay), Full ও Play দুই ভার্সনে এবং সব জায়গায় একই।
+ * ফোকাস মোড অ্যানিমেশন, ১ থেকে ৫ গণনা, তারপর "ফিরে যান" বাটন। বাটন বা Back চাপলে Home।
+ * নিজে থেকেও সরে যায়, ফোন কখনো আটকে থাকে না (ফোন কল ইত্যাদির জন্য)।
  */
 object Blocker {
-    private const val WAIT_SECONDS = 3
-    private const val AUTO_EXIT_MS = 15_000L
+    private const val WAIT_SECONDS = 5
+    private const val AUTO_EXIT_MS = 17_000L
 
     private val handler = Handler(Looper.getMainLooper())
     private var view: View? = null
 
-    fun show(s: AccessibilityService) {
+    /** আনইনস্টল সুরক্ষা */
+    fun show(s: AccessibilityService) =
+        present(s, "লকের মেয়াদ শেষ না হওয়া পর্যন্ত NafsGuard বন্ধ বা আনইনস্টল করা যাবে না।")
+
+    /** আগে একটা কাজ (যেমন Back), তারপর একই পর্দা */
+    fun flash(s: AccessibilityService, action: Int, message: String) {
+        s.performGlobalAction(action)
+        present(s, message)
+    }
+
+    private fun present(s: AccessibilityService, message: String) {
         if (view != null) return
         var ready = false
         fun goHome() {
@@ -41,25 +49,60 @@ object Blocker {
             handler.postDelayed({ hide(s) }, 350)
         }
 
+        fun dp(v: Int) = Ui.dp(s, v)
+        fun full(top: Int) = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = dp(top) }
+        fun line(t: String, size: Float, bold: Boolean, color: String) =
+            Ui.dtext(s, t, size, bold, Color.parseColor(color)).apply {
+                gravity = Gravity.CENTER
+                setLineSpacing(0f, 1.2f)
+            }
+        fun round(fill: String, radius: Int) = GradientDrawable().apply {
+            setColor(Color.parseColor(fill)); cornerRadius = dp(radius).toFloat()
+        }
+
+        val shield = FocusShieldView(s)
+        val counter = CountRingView(s, WAIT_SECONDS)
         val button = Button(s).apply {
+            text = Lang.t(s, "← ফিরে যান")
             isAllCaps = false
             textSize = 17f
             typeface = Ui.tf(s, true)
+            setTextColor(Color.WHITE)
+            background = GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.parseColor("#1B8A4B"), Color.parseColor("#2EAF62"))
+            ).apply { cornerRadius = dp(27).toFloat() }
             stateListAnimator = null
-            minHeight = Ui.dp(s, 54)
+            minHeight = dp(54)
+            visibility = View.INVISIBLE
             setOnClickListener { if (ready) goHome() }
         }
-        fun paint(left: Int) {
-            ready = left <= 0
-            button.isEnabled = ready
-            button.text = if (ready) "← ফিরে যান" else "অপেক্ষা করুন  ${Ui.bn(left)}"
-            button.setTextColor(Color.parseColor(if (ready) "#04281C" else "#8FB5A6"))
-            button.background = GradientDrawable().apply {
-                cornerRadius = Ui.dp(s, 27).toFloat()
-                setColor(Color.parseColor(if (ready) "#34D399" else "#1AFFFFFF"))
-            }
+        // গণনা আর বাটন একই জায়গায়, তাই কার্ড লাফায় না
+        val slot = FrameLayout(s).apply {
+            addView(counter, FrameLayout.LayoutParams(dp(92), dp(92), Gravity.CENTER))
+            addView(button, FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
         }
-        paint(WAIT_SECONDS)
+
+        val card = LinearLayout(s).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(22), dp(22), dp(22), dp(20))
+            background = round("#FFFFFF", 30)
+            elevation = dp(16).toFloat()
+
+            addView(shield, LinearLayout.LayoutParams(dp(150), dp(150)))
+            addView(line("প্রবেশ করা যাবে না", 25f, true, "#146C3C"), full(8))
+            addView(line("আপনি এখন ফোকাস মোডে আছেন", 15.5f, true, "#2E7D52"), full(0))
+            addView(line("“আর অঙ্গীকার পূর্ণ করো। নিশ্চয়ই অঙ্গীকার সম্পর্কে জিজ্ঞাসা করা হবে।”\nসূরা বনী ইসরাঈল, ১৭:৩৪", 15f, false, "#1F3D2E").apply {
+                setPadding(dp(14), dp(12), dp(14), dp(12))
+                background = round("#EEF8F1", 18)
+            }, full(14))
+            addView(line(message, 14f, false, "#616161"), full(12))
+            addView(slot, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(96)).apply { topMargin = dp(10) })
+        }
 
         val root = object : FrameLayout(s) {
             override fun dispatchKeyEvent(event: KeyEvent): Boolean {
@@ -68,28 +111,39 @@ object Blocker {
                 return true
             }
         }
-        root.background = background()
-        root.addView(content(s, "সুরক্ষা সক্রিয় আছে",
-            "নিজের সাথে করা অঙ্গীকার রক্ষা করতে এই পেজটি এখন বন্ধ রাখা হয়েছে।",
-            "লকের মেয়াদ শেষ না হওয়া পর্যন্ত NafsGuard বন্ধ বা আনইনস্টল করা যাবে না।", button))
+        root.background = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(Color.parseColor("#0F3D2E"), Color.parseColor("#04140F"))
+        )
+        val holder = LinearLayout(s).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(22), dp(28), dp(22), dp(28))
+            addView(card, full(0))
+        }
+        root.addView(ScrollView(s).apply { isFillViewport = true; isVerticalScrollBarEnabled = false; addView(holder) })
 
-        if (!attach(s, root, 0)) {
+        if (!attach(s, root)) {
             s.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
             return
         }
-        for (i in 1..WAIT_SECONDS) handler.postDelayed({ paint(WAIT_SECONDS - i) }, i * 1000L)
-        handler.postDelayed({ goHome() }, AUTO_EXIT_MS)
-    }
 
-    fun flash(s: AccessibilityService, action: Int, title: String, message: String) {
-        s.performGlobalAction(action)
-        if (view != null) return
-        val root = FrameLayout(s)
-        root.background = background()
-        root.addView(content(s, title, message, null, null))
-        if (attach(s, root, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)) {
-            handler.postDelayed({ hide(s) }, 1800)
-        }
+        card.alpha = 0f
+        card.translationY = dp(36).toFloat()
+        card.animate().alpha(1f).translationY(0f).setDuration(420).setInterpolator(DecelerateInterpolator()).start()
+
+        // ১, ২, ৩, ৪, ৫ (প্রতি সেকেন্ডে একটি)
+        for (i in 1..WAIT_SECONDS) handler.postDelayed({ counter.showNumber(i) }, (i - 1) * 1000L)
+        handler.postDelayed({
+            ready = true
+            counter.animate().alpha(0f).scaleX(0.6f).scaleY(0.6f).setDuration(220)
+                .withEndAction { counter.visibility = View.INVISIBLE }.start()
+            button.visibility = View.VISIBLE
+            button.alpha = 0f
+            button.translationY = dp(18).toFloat()
+            button.animate().alpha(1f).translationY(0f).setStartDelay(120).setDuration(300).start()
+        }, WAIT_SECONDS * 1000L)
+        handler.postDelayed({ goHome() }, AUTO_EXIT_MS)
     }
 
     fun hide(s: AccessibilityService) {
@@ -99,55 +153,15 @@ object Blocker {
         try { (s.getSystemService(Context.WINDOW_SERVICE) as WindowManager).removeView(v) } catch (e: Exception) {}
     }
 
-    private fun attach(s: AccessibilityService, v: View, flags: Int): Boolean {
+    private fun attach(s: AccessibilityService, v: View): Boolean {
         val lp = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, flags, PixelFormat.OPAQUE
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, 0, PixelFormat.OPAQUE
         )
         return try {
             (s.getSystemService(Context.WINDOW_SERVICE) as WindowManager).addView(v, lp)
             view = v
             true
         } catch (e: Exception) { false }
-    }
-
-    private fun background() = GradientDrawable(
-        GradientDrawable.Orientation.TOP_BOTTOM,
-        intArrayOf(Color.parseColor("#0E3B2E"), Color.parseColor("#04140F"))
-    )
-
-    private fun content(c: Context, title: String, message: String, note: String?, button: Button?): View {
-        fun dp(v: Int) = Ui.dp(c, v)
-        fun full(top: Int) = LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { topMargin = dp(top) }
-        fun line(t: String, size: Float, bold: Boolean, color: String) = TextView(c).apply {
-            text = t
-            textSize = size
-            typeface = Ui.tf(c, bold)
-            setTextColor(Color.parseColor(color))
-            gravity = Gravity.CENTER
-            setLineSpacing(0f, 1.25f)
-        }
-        val column = LinearLayout(c).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(dp(30), dp(40), dp(30), dp(40))
-            addView(ImageView(c).apply { setImageResource(R.drawable.ic_block_big) },
-                LinearLayout.LayoutParams(dp(112), dp(112)))
-            addView(line("NafsGuard", 13f, true, "#34D399").apply { letterSpacing = 0.2f }, full(14))
-            addView(line(title, 26f, true, "#FFFFFF"), full(6))
-            addView(line(message, 16f, false, "#D7EDE4"), full(14))
-            if (note != null) addView(line(note, 13.5f, false, "#A7C9BC").apply {
-                setPadding(dp(16), dp(12), dp(16), dp(12))
-                background = GradientDrawable().apply {
-                    cornerRadius = dp(16).toFloat()
-                    setColor(Color.parseColor("#14FFFFFF"))
-                    setStroke(dp(1), Color.parseColor("#2634D399"))
-                }
-            }, full(20))
-            if (button != null) addView(button, full(30))
-        }
-        return ScrollView(c).apply { isFillViewport = true; addView(column) }
     }
 }
