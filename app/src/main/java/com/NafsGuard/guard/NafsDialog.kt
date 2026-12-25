@@ -1,6 +1,6 @@
 package com.NafsGuard.guard
 
-import android.app.Activity
+import android.content.Context
 import android.app.Dialog
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
@@ -14,7 +14,7 @@ import android.widget.TextView
 
 /** থিমের সাথে মিল রাখা সম্মতি পপআপ (সবসময় ইংরেজি) */
 object NafsDialog {
-    fun show(a: Activity, icon: String, title: String, subtitle: String, points: List<Pair<String, String>>,
+    fun show(a: Context, icon: String, title: String, subtitle: String, points: List<Pair<String, String>>,
              footer: String, confirm: String, cancel: String, ok: () -> Unit) {
         fun dp(v: Int) = Ui.dp(a, v)
         fun text(s: String, size: Float, color: Int, bold: Boolean = false) = TextView(a).apply {
