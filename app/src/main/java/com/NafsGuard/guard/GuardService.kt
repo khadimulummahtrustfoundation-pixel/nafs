@@ -433,23 +433,25 @@ class GuardService : AccessibilityService() {
         val card = LinearLayout(c).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            val p = Ui.dp(c, 24); setPadding(p, p, p, p)
+            val p = Ui.dp(c, 24); setPadding(p, p, p, Ui.dp(c, 18))
             background = GradientDrawable().apply {
-                setColor(Color.WHITE); cornerRadius = Ui.dp(c, 20).toFloat()
+                setColor(Ui.CARD); setStroke(Ui.dp(c, 1), Ui.CARD_STROKE); cornerRadius = Ui.dp(c, 24).toFloat()
             }
         }
-        card.addView(ImageView(c).apply {
-            setImageResource(android.R.drawable.ic_lock_lock)
-            setColorFilter(Color.parseColor("#C62828"))
-            layoutParams = LinearLayout.LayoutParams(Ui.dp(c, 64), Ui.dp(c, 64))
-        })
-        card.addView(Ui.text(c, "অ্যাপটি ব্লক করা আছে", 22f, true, Color.parseColor("#C62828"))
-            .apply { gravity = Gravity.CENTER })
-        card.addView(Ui.text(c, "\"$label\" NafsGuard-এর ব্ল্যাকলিস্টে আছে, তাই এটি খোলা যাবে না।", 16f)
-            .apply { gravity = Gravity.CENTER })
-        card.addView(Ui.button(c, "ঠিক আছে") {
+        fun line(s: String, size: Float, color: Int, bold: Boolean, top: Int) = card.addView(
+            android.widget.TextView(c).apply {
+                text = s; textSize = size; setTextColor(color); typeface = Ui.tf(c, bold)
+                gravity = Gravity.CENTER
+            },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                .apply { topMargin = Ui.dp(c, top) })
+        card.addView(Ui.tile(c, "lock", 64, Ui.NEON), LinearLayout.LayoutParams(Ui.dp(c, 64), Ui.dp(c, 64)))
+        line("App Blocked", 22f, Ui.TXT, true, 16)
+        line("“$label” is on your NafsGuard blacklist, so it can’t be opened.", 15f, Ui.TXT2, false, 8)
+        card.addView(Ui.dbutton(c, "OK") {
             removeBlkOverlay(); performGlobalAction(GLOBAL_ACTION_HOME)
-        })
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            .apply { topMargin = Ui.dp(c, 18) })
         val m = Ui.dp(c, 28)
         val root = FrameLayout(c).apply {
             isClickable = true
@@ -473,7 +475,7 @@ class GuardService : AccessibilityService() {
             }, 3000)
         } catch (e: Exception) {
             performGlobalAction(GLOBAL_ACTION_HOME)
-            toast("🚫 NafsGuard: এই অ্যাপটি ব্লক করা আছে")
+            toast("🚫 NafsGuard: This app is blocked")
         }
     }
     private var lastSched = 0L
