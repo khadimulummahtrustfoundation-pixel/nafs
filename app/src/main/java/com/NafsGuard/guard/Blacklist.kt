@@ -1,7 +1,6 @@
 package com.NafsGuard.guard
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.app.Dialog
 import android.content.Context
 import android.content.Intent
@@ -182,17 +181,15 @@ object Blacklist {
             }
             val n = chosen.size
             val lockedNow = Prefs.locked(c)
-            AlertDialog.Builder(c)
-                .setTitle(Lang.t(c, "নিশ্চিত করুন"))
-                .setMessage(Lang.t(c, "$n টি অ্যাপ ব্ল্যাকলিস্টে যাবে, এগুলোতে আর ঢোকা যাবে না।" +
-                    if (lockedNow) "\n\nলক চালু থাকায় লক শেষ না হওয়া পর্যন্ত এগুলো তালিকা থেকে সরানো যাবে না।" else ""))
-                .setPositiveButton(Lang.t(c, "যোগ করুন")) { _, _ ->
-                    Prefs.addBlacklist(c, chosen)
-                    dlg.dismiss()
-                    refresh()
-                }
-                .setNegativeButton(Lang.t(c, "বাতিল"), null)
-                .show()
+            val apps = if (n == 1) "1 app" else "$n apps"
+            val points = mutableListOf("No access" to "You won't be able to open the selected apps.")
+            if (lockedNow) points.add("Lock is on" to "They can't be removed from the blacklist until the lock ends.")
+            NafsDialog.show(c, "lock", "Add to Blacklist?", "$apps will be blocked", points,
+                "Please check your selection before you continue.", "Add to Blacklist", "Cancel") {
+                Prefs.addBlacklist(c, chosen)
+                dlg.dismiss()
+                refresh()
+            }
         }.apply {
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
                 .apply { topMargin = Ui.dp(c, 10); leftMargin = Ui.dp(c, 6) }
