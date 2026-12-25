@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp" android:height="24dp"
-    android:viewportWidth="100" android:viewportHeight="100">
-    <path android:fillColor="#22C55E" android:fillType="evenOdd"
-        android:pathData="M94.00,50.00 Q99.45,66.07 85.60,75.86 Q80.56,92.07 63.60,91.85 Q50.00,102.00 36.40,91.85 Q19.44,92.07 14.40,75.86 Q0.55,66.07 6.00,50.00 Q0.55,33.93 14.40,24.14 Q19.44,7.93 36.40,8.15 Q50.00,-2.00 63.60,8.15 Q80.56,7.93 85.60,24.14 Q99.45,33.93 94.00,50.00z" />
-    <path android:fillColor="#FFFFFF" android:fillType="evenOdd"
-        android:pathData="M27,51l8,-8 10,10 20,-21 8,8 -28,29z" />
-</vector>
