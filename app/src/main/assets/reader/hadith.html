@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<title>হাদিস ইনডেক্স</title>
+<meta name="theme-color" content="#050b08">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anek+Bangla:wght@400;500;600&family=Noto+Serif+Bengali:wght@600&family=Noto+Naskh+Arabic:wght@400;600&family=Scheherazade+New:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#050b08;--surface:#0b1611;--raise:#10201a;--ink:#e4efe8;--muted:#8aa497;--accent:#4fd69c;--accent-soft:rgba(79,214,156,.12);--rule:#1a2f25;--arabic:#07120d;--on-accent:#04140c}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:radial-gradient(900px 420px at 85% -120px,rgba(79,214,156,.10),transparent 70%),var(--bg);background-attachment:fixed;color:var(--ink);font:16px/1.75 "Anek Bangla",system-ui,sans-serif;padding-bottom:env(safe-area-inset-bottom,0);-webkit-font-smoothing:antialiased}
+header{position:sticky;top:0;z-index:5;background:rgba(5,11,8,.78);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-bottom:1px solid var(--rule);padding:calc(12px + env(safe-area-inset-top,0)) 16px 12px}
+.bar{display:flex;align-items:center;gap:12px;max-width:760px;margin:0 auto}
+.bar h1{font:600 20px/1.3 "Noto Serif Bengali","Anek Bangla",serif;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#f1f8f4;letter-spacing:.2px}
+button{font:inherit;font-size:15px;color:var(--ink);background:var(--raise);border:1px solid var(--rule);border-radius:999px;padding:5px 16px;cursor:pointer;transition:border-color .15s,background .15s,color .15s}
+button:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:500}
+button[aria-pressed=true]:hover{color:var(--on-accent)}
+button:disabled{opacity:.35;cursor:default}
+#back{width:38px;height:38px;padding:0;display:grid;place-items:center;font-size:18px}
+main{max-width:760px;margin:0 auto;padding:18px 16px 40px}
+input[type=search]{width:100%;font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--rule);border-radius:12px;padding:11px 16px;margin-bottom:14px}
+input[type=search]::placeholder{color:var(--muted)}
+input[type=search]:focus{border-color:var(--accent);outline:none;box-shadow:0 0 0 3px var(--accent-soft)}
+ul.list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+ul.list li{background:linear-gradient(180deg,var(--surface),#09130e);border:1px solid var(--rule);border-radius:14px;overflow:hidden;transition:border-color .15s,box-shadow .15s}
+ul.list li:hover{border-color:rgba(79,214,156,.55);box-shadow:0 0 0 1px var(--accent-soft),0 8px 24px -12px rgba(79,214,156,.35)}
+ul.list li.state{border:0;background:none}
+ul.list a{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:14px 18px 14px 20px;color:inherit;text-decoration:none;position:relative}
+ul.list a::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:3px;border-radius:0 3px 3px 0;background:var(--accent);opacity:.55}
+ul.list a>span:first-child{font-weight:500;color:#eef7f1}
+.sub{color:var(--muted);font-size:14px;font-weight:400}
+ul.list a>.sub{white-space:nowrap;background:var(--accent-soft);color:var(--accent);border-radius:999px;padding:1px 12px;font-size:13px}
+.langs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;align-items:center}
+article{background:linear-gradient(180deg,var(--surface),#09130e);border:1px solid var(--rule);border-radius:16px;padding:16px;margin-bottom:14px;box-shadow:0 14px 30px -22px #000}
+article .meta{display:flex;justify-content:space-between;align-items:center;gap:10px;color:var(--muted);font-size:14px;margin-bottom:12px}
+article .meta span:first-child{color:var(--accent);background:var(--accent-soft);border-radius:999px;padding:1px 12px;font-weight:500}
+.ar{font:400 24px/2.2 "Noto Naskh Arabic",serif;direction:rtl;color:#f3faf6;background:var(--arabic);border:1px solid var(--rule);border-right:3px solid var(--accent);border-radius:12px;padding:12px 18px;margin:0 0 14px}
+.bn{margin:0 0 10px;white-space:pre-line;font-size:17px;color:var(--ink)}
+.en{margin:0 0 12px;color:var(--muted);font-size:15px;line-height:1.65;padding-top:10px;border-top:1px dashed var(--rule)}
+.pager{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:20px 0}
+.state{padding:34px 8px;text-align:center;color:var(--muted)}
+.crumb{font-size:14px;margin:0 0 12px;color:var(--muted)}
+.crumb a{color:var(--accent);text-decoration:none}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+ul.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+ul.grid a{flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:6px;padding:18px 16px 16px;min-height:178px}
+ul.grid a::before{display:none}
+ul.grid li:hover .ic{background:linear-gradient(145deg,#22c283,#0e7049);box-shadow:0 10px 26px -8px rgba(47,214,140,.85),inset 0 1px 0 rgba(255,255,255,.22)}
+.ic{width:52px;height:52px;border-radius:15px;display:grid;place-items:center;background:linear-gradient(145deg,#18a06b,#0a5a3c);color:#eafff4;border:1px solid #2fbf86;box-shadow:0 8px 20px -10px rgba(30,190,125,.8),inset 0 1px 0 rgba(255,255,255,.18);margin-bottom:6px;transition:background .15s,box-shadow .15s}
+.ic svg{width:28px;height:28px;stroke-width:1.9}
+.nm{font-weight:500;line-height:1.4;color:#eef7f1;font-size:16px}
+.sub:empty{display:none}
+#back[hidden]{display:none}
+@media (min-width:640px){ul.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+article p,article .meta{-webkit-user-select:text;user-select:text}
+.sheet{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.72);display:flex;align-items:flex-end}
+.sheet>div{width:100%;max-width:760px;margin:0 auto;background:var(--surface);border:1px solid var(--rule);border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0))}
+.sheet textarea{width:100%;height:38vh;font:inherit;color:var(--ink);background:var(--arabic);border:1px solid var(--rule);border-radius:12px;padding:10px;margin:8px 0 12px}
+.track{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain}
+.track>article{flex:0 0 100%;min-width:0;overflow-y:auto;scroll-snap-align:start;scroll-snap-stop:always;background:none;border:0;border-radius:0;box-shadow:none;padding:0;margin:0}
+.track .ar,.track .bn,.track .en{margin:0 0 14px}
+.track .bn,.track .en{background:var(--surface);border:1px solid var(--rule);border-radius:12px;padding:14px 18px}
+.fav{display:block;margin-bottom:14px;padding:12px 16px;border:1px solid var(--rule);border-radius:14px;background:var(--surface);color:var(--accent);text-decoration:none;font-weight:500}
+button.cp{padding:8px 14px;vertical-align:middle;line-height:0}
+.ref{background:var(--raise);border:1px solid var(--rule);border-radius:12px;padding:12px 16px;margin:0 0 14px;font-size:14px;display:grid;gap:6px}
+.ref span{color:var(--muted)}
+.ref b{background:var(--accent-soft);color:var(--accent);border-radius:6px;padding:1px 10px;font-weight:600}
+.fav svg{vertical-align:-4px}
+.ref a{color:var(--accent);justify-self:end}
+#back{width:42px;height:42px;flex:none;padding:0;display:grid;place-items:center;border-radius:50%;color:#eafff4;background:linear-gradient(145deg,#18a06b,#0a5a3c);border:1px solid #2fbf86;box-shadow:0 8px 20px -10px #1ebe7d}
+#back[hidden]{display:none}
+#back:active{transform:scale(.92)}
+.bn{font-size:var(--bs,17px)!important}
+.size{display:flex;gap:12px;align-items:center;margin-bottom:8px}.size span{flex:1}.size input{flex:2;accent-color:#4fd69c}
+.ar{font:700 var(--as,30px)/2.3 "Scheherazade New","Noto Naskh Arabic",serif;color:#e9c46a}
+</style>
+</head>
+<body>
+<header><div class="bar"><button id="back" aria-label="পেছনে" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h1 id="title">হাদিস</h1></div></header>
+<main id="app"></main>
+<script>
+// Data: fawazahmed0/hadith-api (free CDN, no key). Second base is a fallback.
+const BASES = ["https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1", "https://raw.githubusercontent.com/fawazahmed0/hadith-api/1"];
+const PAGE = 20;
+const heart = on => `<svg viewBox="0 0 24 24" width="20" height="20" fill="${on ? "#4fd69c" : "none"}" stroke="#4fd69c" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 21C5 16 2 12.500 2 8.500A5.2 5.2 0 0 1 12 6a5.2 5.2 0 0 1 10 2.500C22 12.500 19 16 12 21z"/></svg>`;
+const svg = d => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const COPY = svg('<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>'), DONE = svg('<path d="M20 6 9 17l-5-5"/>');
+const NAMES = {
+  bukhari:["সহীহ বুখারী",7589], muslim:["সহীহ মুসলিম",7563],
+  abudawud:["সুনান আবু দাউদ",5274], tirmidhi:["জামে তিরমিজী",3998],
+  ibnmajah:["সুনান ইবনে মাজাহ",4343], nasai:["সুনান নাসায়ী",5765],
+  malik:["মুয়াত্তা মালিক",1858], nawawi40:["নববীর চল্লিশ হাদিস",42], nawawi:["নববীর চল্লিশ হাদিস",42],
+  qudsi40:["চল্লিশ হাদিসে কুদসি"], dehlawi40:["শাহ ওয়ালিউল্লাহর চল্লিশ হাদিস"]
+};
+const GRADE = {sahih:"সহীহ", hasan:"হাসান", "da'if":"যঈফ", daif:"যঈফ", maudu:"মাওযূ", "hasan sahih":"হাসান সহীহ"};
+
+// Section names come in English; this maps common topics to Bengali. Unmatched names stay in English.
+const TR = [
+ [/beginning of creation/i,"সৃষ্টির সূচনা"],[/revelation/i,"ওহী"],[/\bbelief|\bfaith\b|\biman\b/i,"ঈমান"],[/knowledge/i,"ইলম (জ্ঞান)"],
+ [/ablution|wudu/i,"ওযু"],[/bathing|ghusl/i,"গোসল"],[/menstrua|hayd/i,"হায়েয (ঋতুস্রাব)"],[/tayammum/i,"তায়াম্মুম"],
+ [/purif|taharah|cleanliness/i,"পবিত্রতা (তাহারাত)"],[/sutra|prayer hall/i,"সুতরা ও নামাযের স্থান"],[/mosques? and places/i,"মসজিদ ও নামাযের স্থান"],
+ [/times of (the )?prayer/i,"নামাযের সময়"],[/call to prayer|adhaan|adhan/i,"আযান"],[/characteristics of prayer/i,"নামাযের পদ্ধতি"],
+ [/friday/i,"জুমুআর নামায"],[/fear prayer/i,"ভয়ের নামায"],[/eids?\b|festivals?/i,"ঈদ"],[/witr/i,"বিতর নামায"],
+ [/istisqaa?|\brain\b/i,"ইসতিসকা (বৃষ্টি প্রার্থনা)"],[/eclipse/i,"গ্রহণের নামায"],[/prostration during/i,"তিলাওয়াতের সিজদা"],
+ [/shortening/i,"নামায কসর"],[/tahajjud|prayer at night|night prayer/i,"তাহাজ্জুদ"],[/taraweeh|ramadan/i,"রমযান ও তারাবীহ"],
+ [/forgetfulness/i,"নামাযে ভুল (সাহু)"],[/funeral|janaa?iz/i,"জানাযা"],[/zakat|zakah/i,"যাকাত"],[/umra/i,"উমরা"],
+ [/hajj|pilgrimage/i,"হজ্জ"],[/virtues of madinah/i,"মদীনার ফযীলত"],[/itikaf|i'tikaf/i,"ই'তিকাফ"],[/fasting|siyam|sawm/i,"রোযা"],
+ [/hunting|slaughter/i,"শিকার ও যবেহ"],[/sacrifice|adaahi|udhiyah|aqiqa/i,"কুরবানী ও আকীকা"],
+ [/sales|trade|business|transaction/i,"ক্রয়-বিক্রয়"],[/hiring|ijarah/i,"ইজারা (ভাড়া)"],[/agriculture/i,"কৃষি"],[/\bwater\b/i,"পানি বণ্টন"],
+ [/loan|debt|bankrupt/i,"ঋণ"],[/partnership/i,"অংশীদারিত্ব"],[/mortgag/i,"বন্ধক"],[/manumission|slaves/i,"দাসমুক্তি"],[/gifts?/i,"উপহার"],
+ [/witness/i,"সাক্ষ্য"],[/peacemaking/i,"সন্ধি"],[/wills|testament|bequest/i,"অসিয়ত"],[/jihaa?d|fighting/i,"জিহাদ"],[/booty|khumus/i,"গনীমত"],
+ [/prophets\b/i,"নবীগণ"],[/companions/i,"সাহাবীদের মর্যাদা"],[/ansaar|helpers/i,"আনসারদের মর্যাদা"],[/maghaazi|expeditions/i,"যুদ্ধাভিযান (মাগাযী)"],
+ [/tafseer|tafsir|commentary/i,"তাফসীর"],[/virtues of the qur/i,"কুরআনের ফযীলত"],[/marriage|nikaah|wedlock/i,"বিবাহ"],[/divorce|talaaq|talaq/i,"তালাক"],
+ [/supporting the family|maintenance/i,"পরিবারের ভরণপোষণ"],[/food|meals/i,"খাবার"],[/drinks/i,"পানীয়"],[/patients|sick/i,"রোগী"],[/medicine/i,"চিকিৎসা"],
+ [/\bdress|clothing/i,"পোশাক"],[/manners|adab|etiquette/i,"শিষ্টাচার"],[/permission/i,"অনুমতি প্রার্থনা"],[/greetings/i,"সালাম ও অভিবাদন"],
+ [/invocation|supplication/i,"দোয়া"],[/tender|riqaq|softening/i,"হৃদয় নরম করা (রিকাক)"],[/divine will|qadar/i,"তাকদীর"],[/oaths|vows/i,"শপথ ও মানত"],
+ [/expiation/i,"কাফফারা"],[/inheritance|faraa?'?id/i,"উত্তরাধিকার (ফারায়েয)"],[/limits and punishments|hudood|punishments/i,"হুদূদ (দণ্ডবিধি)"],
+ [/blood money|diyat|retaliation/i,"কিসাস ও দিয়াত"],[/apostate/i,"মুরতাদ"],[/compulsion|ikraah/i,"জবরদস্তি"],[/dreams/i,"স্বপ্নের ব্যাখ্যা"],
+ [/afflictions|end of the world|fitan/i,"ফিতনা"],[/judgments?|ahkaam|government|leadership/i,"বিচার ও শাসন"],[/wishes/i,"আকাঙ্ক্ষা"],
+ [/holding fast|adhering to the sunnah/i,"কুরআন ও সুন্নাহ আঁকড়ে ধরা"],[/oneness|tawheed/i,"তাওহীদ"],[/oppressions/i,"যুলুম"],[/conditions/i,"শর্তাবলী"],
+ [/virtues|merits/i,"ফযীলত"],[/prayer|salat|salah/i,"নামায"]
+];
+const EXACT = {"(Statements made under) Coercion": "জবরদস্তি (চাপের মুখে বক্তব্য)", "Accepting Information Given by a Truthful Person": "সত্যবাদী ব্যক্তির সংবাদ গ্রহণ", "Actions while Praying": "নামাযের মধ্যে করণীয় কাজ", "Battles (Kitab Al-Malahim)": "মহাযুদ্ধ (মালাহিম)", "Blood-Money": "রক্তপণ", "Burials": "দাফন", "Chapters On Zuhd": "যুহদ (দুনিয়াবিমুখতা)", "Chapters on Parables": "উপমা", "Chapters on Recitation": "কুরআন পাঠ", "Chapters on Righteousness And Maintaining Good Relations With Relatives": "সদাচার ও আত্মীয়তার সম্পর্ক রক্ষা", "Chapters on the description of Paradise": "জান্নাতের বিবরণ", "Characteristics of The Hypocrites And Rulings Concerning Them": "মুনাফিকদের বৈশিষ্ট্য ও বিধান", "Combing the Hair (Kitab Al-Tarajjul)": "চুল আঁচড়ানো", "Dialects and Readings of the Qur'an (Kitab Al-Huruf Wa Al-Qira'at)": "কুরআনের কিরাত ও পঠনরীতি", "Divination and Omens (Kitab Al-Kahanah Wa Al-Tatayyur)": "গণনা ও শুভ-অশুভ লক্ষণ", "Forty Hadith of an-Nawawi": "নববীর চল্লিশ হাদিস", "Game": "শিকার", "Game (Kitab Al-Said)": "শিকার", "General Subjects": "বিবিধ বিষয়", "Good Character": "উত্তম চরিত্র", "Hair": "চুল", "Hot Baths (Kitab Al-Hammam)": "গোসলখানা", "Hudud": "হুদূদ (দণ্ডবিধি)", "Introduction": "ভূমিকা", "Jahannam": "জাহান্নাম", "Jizyah and Mawaada'ah": "জিযিয়া ও সন্ধিচুক্তি", "Judgements": "বিচার-ফয়সালা", "Jumu'a": "জুমুআ", "Kafalah": "কাফালাহ (জামিন)", "Khusoomaat": "ঝগড়া-বিবাদ মীমাংসা", "Lost Things Picked up by Someone (Luqatah)": "কুড়িয়ে পাওয়া বস্তু (লুকতা)", "Madina": "মদীনা", "Makaatib": "মুকাতাব দাস", "Model Behavior of the Prophet (Kitab Al-Sunnah)": "সুন্নাহ (নবীর আদর্শ)", "Pre-emption in Property": "শুফআ (অগ্রক্রয় অধিকার)", "Purity": "পবিত্রতা", "Qirad": "কিরাদ (মুনাফাভিত্তিক ব্যবসা)", "Renting Land": "জমি ইজারা", "Sacrificial Animals": "কুরবানীর পশু", "Sadaqa": "সাদাকা", "Setting Free and Wala'": "দাসমুক্তি ও ওয়ালা", "Sharecropping": "বর্গাচাষ", "Shuf'a": "শুফআ (অগ্রক্রয় অধিকার)", "Signet-Rings (Kitab Al-Khatam)": "আংটি", "Speech": "কথাবার্তা", "Suckling": "দুধপান", "The Book Concerning the Use of Correct Words": "শব্দের সঠিক ব্যবহার", "The Book On The Mosques And The Congregations": "মসজিদ ও জামাআত", "The Book of Adornment": "সাজসজ্জা", "The Book of Clothes and Adornment": "পোশাক ও সাজসজ্জা", "The Book of Cutting off the Hand of the Thief": "চোরের হাত কাটা", "The Book of Destiny": "তাকদীর", "The Book of Distribution of Al-Fay'": "ফাই বণ্টন", "The Book of Endowments": "ওয়াকফ", "The Book of Heart-Melting Traditions": "হৃদয় গলানো হাদিস", "The Book of Horses, Races and Shooting": "ঘোড়া, দৌড় প্রতিযোগিতা ও তীরন্দাজি", "The Book of Invoking Curses": "লিআন (অভিশাপের শপথ)", "The Book of Judicial Decisions": "বিচার-ফয়সালা", "The Book of Lost Property": "হারানো বস্তু", "The Book of Lost and Found Items": "হারানো ও প্রাপ্ত বস্তু", "The Book of Musaqah": "মুসাকাত (বাগান বর্গা)", "The Book of Paradise, its Description, its Bounties and its Inhabitants": "জান্নাত, তার নিয়ামত ও অধিবাসী", "The Book of Poetry": "কবিতা", "The Book of Presents": "উপহার", "The Book of Repentance": "তওবা", "The Book of Seeking Refuge with Allah": "আল্লাহর কাছে আশ্রয় প্রার্থনা", "The Book of Suckling": "দুধপান", "The Book of The At-Tatbiq (Clasping One's Hands Together)": "তাতবীক (রুকুতে দুই হাত জোড় করা)", "The Book of Tribulations and Portents of the Last Hour": "ফিতনা ও কিয়ামতের আলামত", "The Book of al-Bay'ah": "বাইআত", "The Book of al-Fara' and al-'Atirah": "ফারা ও আতীরা", "The Book of ar-Ruqba": "রুকবা (শর্তযুক্ত দান)", "The Book of the Kind Treatment of Women": "নারীদের সাথে সদ্ব্যবহার", "The Book of the Masjids": "মসজিদ", "The Book of the Qiblah": "কিবলা", "The Book of the Sunnah": "সুন্নাহ", "The Book on Suckling": "দুধপান", "The Book on Traveling": "সফর", "The Book on the Description of Hellfire": "জাহান্নামের বিবরণ", "The Chapters On Judgements From The Messenger of Allah": "রাসূলুল্লাহ (সা.)-এর বিচার-ফয়সালা", "The Chapters on Charity": "সাদাকা", "The Chapters on Lost Property": "হারানো বস্তু", "The Chapters on Pawning": "বন্ধক", "The Chapters on Pre-emption": "শুফআ (অগ্রক্রয় অধিকার)", "The Chapters on Rulings": "বিধি-বিধান", "The Decree": "তাকদীর", "The Description of the Prophet, may Allah Bless Him and Grant Him Peace": "নবী (সা.)-এর গুণাবলী", "The Evil Eye": "বদনজর", "The Mudabbar": "মুদাব্বার দাস", "The Mukatab": "মুকাতাব দাস", "The Names of the Prophet, may Allah Bless Him and Grant Him Peace": "নবী (সা.)-এর নামসমূহ", "The Oath of Allegiance": "আনুগত্যের শপথ", "The Oath of Qasama": "কাসামা (সম্মিলিত শপথ)", "The Office of the Judge (Kitab Al-Aqdiyah)": "বিচারকের দায়িত্ব", "The Promised Deliverer (Kitab Al-Mahdi)": "প্রতিশ্রুত মাহদী", "The Qibla": "কিবলা", "The Qur'an": "কুরআন", "The Two 'Ids": "দুই ঈদ", "Tribulations": "ফিতনা", "Tribute, Spoils, and Rulership (Kitab Al-Kharaj, Wal-Fai' Wal-Imarah)": "কর, গনীমত ও শাসন", "Tricks": "হিলা (কৌশল)", "Visions": "স্বপ্ন ও দর্শন", "Zuhd": "যুহদ (দুনিয়াবিমুখতা)"};
+const trName = n => { n = String(n || "").trim(); if (!n || /[\u0980-\u09FF]/.test(n)) return ""; if (EXACT[n]) return EXACT[n]; for (const [re, b] of TR) if (re.test(n)) return b; return ""; };
+const app = document.getElementById("app"), titleEl = document.getElementById("title"), backBtn = document.getElementById("back");
+const cache = new Map(), parsed = new Map();
+let langs = {bn:true, ar:true, en:false};
+try { const s = JSON.parse(localStorage.getItem("hadith-langs")); if (s) langs = s; } catch(e){}
+
+const bn = n => String(n).replace(/\d/g, d => "০১২৩৪৫৬৭৮৯"[d]);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+async function get(path){
+  if (cache.has(path)) return cache.get(path);
+  let last;
+  for (const b of BASES) {
+    try {
+      const r = await fetch(b + path);
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const d = await r.json(); cache.set(path, d); return d;
+    } catch(e){ last = e; }
+  }
+  throw last;
+}
+const loading = msg => { app.innerHTML = `<div class="state">${msg || "লোড হচ্ছে…"}</div>`; };
+function fail(retry, err){
+  app.innerHTML = '<div class="state">ডেটা আনা যায়নি। ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।<br><span class="sub" dir="ltr">' + esc(err && err.message) + '</span><br><br><button id="retry">আবার চেষ্টা করুন</button></div>';
+  document.getElementById("retry").onclick = retry;
+}
+function setHeader(t, back){ titleEl.textContent = t; document.title = t; backBtn.hidden = !back; backBtn.onclick = () => { location.hash = back; }; }
+
+const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H19v-5"/><path d="M9 7.5h6M9 11h4"/></svg>';
+
+let booksP;
+function loadBooks(){
+  return booksP || (booksP = get("/editions.json").then(raw => {
+    const list = Array.isArray(raw) ? raw : Object.entries(raw).map(([key, v]) => ({key, ...v}));
+    const out = [];
+    for (const b of list) {
+      const col = b.collection || [];
+      const ben = col.find(e => /^ben-/.test(e.name) || e.language === "Bengali");
+      if (!ben) continue;
+      out.push({
+        key: b.key || ben.name.replace(/^ben-/, ""), name: b.name, ed: ben.name, author: ben.author,
+        ar: col.find(e => /^ara-/.test(e.name))?.name, en: col.find(e => /^eng-/.test(e.name))?.name
+      });
+    }
+    return out;
+  }).catch(e => { booksP = null; throw e; }));
+}
+
+async function booksView(){
+  setHeader("হাদিস", null); loading();
+  let books;
+  try { books = await loadBooks(); } catch(e){ return fail(booksView, e); }
+  if (!books.length) { app.innerHTML = '<div class="state">কোনো বাংলা এডিশন পাওয়া যায়নি।</div>'; return; }
+  books.sort((a, b) => (a.key in NAMES ? 0 : 1) - (b.key in NAMES ? 0 : 1));
+  app.innerHTML = `<a class="fav" href="#/saved">${heart(true)} প্রিয় হাদিস</a><a class="fav" href="#/grades">হাদিসের মান ও আমল</a><ul class="list grid">` + books.map(b => {
+    const n = NAMES[b.key] || [b.name, ""];
+    return `<li><a href="#/${encodeURIComponent(b.key)}"><span class="ic">${ICON}</span><span class="nm">${esc(n[0])}</span><span class="sub">${n[1] ? "মোট " + bn(n[1]) + " হাদিস" : ""}</span></a></li>`;
+  }).join("") + '</ul><p class="sub" style="text-align:center;margin-top:20px">ডেটার উৎস: fawazahmed0/hadith-api</p>';
+}
+
+async function loadBook(book){
+  if (parsed.has(book.ed)) return parsed.get(book.ed);
+  let d;
+  try { d = await get(`/editions/${book.ed}.min.json`); } catch(e){ d = await get(`/editions/${book.ed}.json`); }
+  const meta = d.metadata || {}, names = meta.section || meta.sections || {}, det = meta.section_detail || meta.section_details || {};
+  const hs = d.hadiths || [], by = {};
+  const keys = Object.keys(det);
+  for (const h of hs) {
+    let k;
+    if (keys.length) k = keys.find(x => h.hadithnumber >= det[x].hadithnumber_first && h.hadithnumber <= det[x].hadithnumber_last);
+    if (k == null && h.reference) k = String(h.reference.book);
+    if (k == null || !keys.length && !Object.keys(names).length) k = "all";
+    (by[k] = by[k] || []).push(h);
+  }
+  const secs = Object.keys(by).sort((a, b) => a === "all" ? -1 : Number(a) - Number(b)).map(k => { const nm = names[k] && String(names[k]).trim(); return {k, name: nm, bnName: /[\u0980-\u09FF]/.test(nm || "") ? nm : trName(nm), list: by[k]}; }).filter(s => s.list.length);
+  const p = {secs, by, name: meta.name || book.name};
+  parsed.set(book.ed, p); return p;
+}
+const findBook = async key => (await loadBooks()).find(b => b.key === key);
+
+async function sectionsView(key){
+  setHeader("অধ্যায়", "#/"); loading();
+  let book, data;
+  try {
+    book = await findBook(key);
+    if (!book) throw new Error("বই পাওয়া যায়নি");
+    loading("বইটি লোড হচ্ছে… প্রথমবার কিছুটা সময় লাগতে পারে।");
+    data = await loadBook(book);
+  } catch(e){ return fail(() => sectionsView(key), e); }
+  setHeader((NAMES[key] || [data.name])[0], "#/");
+  if (data.secs.length === 1 && data.secs[0].k === "all") { location.replace(`#/${key}/all/1`); return; }
+  app.innerHTML = '<input type="search" id="q" placeholder="অধ্যায় খুঁজুন" aria-label="অধ্যায় খুঁজুন"><ul class="list" id="chs"></ul>';
+  const ul = document.getElementById("chs");
+  const draw = q => {
+    const f = data.secs.filter(s => ((s.name || "") + " " + (s.bnName || "")).toLowerCase().includes(q.toLowerCase()) || String(s.k) === q);
+    ul.innerHTML = f.length ? f.map(s => `<li><a href="#/${encodeURIComponent(key)}/${s.k}/1"><span>${bn(s.k)}। ${esc(s.bnName || "অধ্যায়")}</span><span class="sub">${bn(s.list.length)} হাদিস</span></a></li>`).join("") : '<li class="state">কিছু পাওয়া যায়নি</li>';
+  };
+  draw(""); document.getElementById("q").oninput = e => draw(e.target.value.trim());
+}
+
+
+async function copyText(text){
+  try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); return true; } } catch(e){}
+  try {
+    const t = document.createElement("textarea");
+    t.value = text; t.setAttribute("readonly", ""); t.style.cssText = "position:fixed;top:0;left:0;width:1px;height:1px;opacity:0";
+    document.body.appendChild(t); t.focus(); t.select(); t.setSelectionRange(0, text.length);
+    const ok = document.execCommand("copy"); t.remove(); if (ok) return true;
+  } catch(e){}
+  return false;
+}
+function showSheet(text){
+  const el = document.createElement("div"); el.className = "sheet";
+  el.innerHTML = '<div><p class="sub">অটো কপি হয়নি। লেখাটা চেপে ধরে কপি করুন।</p><textarea readonly></textarea><button id="sheet-x">বন্ধ করুন</button></div>';
+  document.body.appendChild(el);
+  const t = el.querySelector("textarea"); t.value = text; t.focus(); t.select();
+  el.querySelector("#sheet-x").onclick = () => el.remove();
+}
+
+const GRADER = {"Al-Albani":"আলবানী","Muhammad Muhyi Al-Din Abdul Hamid":"মুহিউদ্দীন আবদুল হামীদ","Shuaib Al Arnaut":"শুআইব আরনাউত","Zubair Ali Zai":"যুবাইর আলী যাঈ","Ahmad Muhammad Shakir":"আহমাদ শাকির","Bashar Awad Maarouf":"বাশশার আওয়াদ","Muhammad Fouad Abd al-Baqi":"ফুআদ আবদুল বাকী","Salim al-Hilali":"সালীম হিলালী","Abu Ghuddah":"আবু গুদ্দাহ"};
+const WORD = {sahih:"সহীহ",hasan:"হাসান",daif:"যঈফ","da'if":"যঈফ",maudu:"মাওযূ",isnaad:"সনদ",isnad:"সনদ",lighairihi:"লিগাইরিহী",munkar:"মুনকার",shadh:"শায",jiddan:"জিদ্দান",mauquf:"মাওকূফ",maqtu:"মাকতূ",mursal:"মুরসাল",marfu:"মারফূ"};
+const bnGrade = g => String(g).split(/\s+/).map(w => WORD[w.toLowerCase()] || w).join(" ");
+const refInfo = (h, book, chapter) => ({grades: (h.grades || []).filter(g => g && g.grade).map(g => [GRADER[g.name] || g.name, bnGrade(g.grade)]), book, chapter, ref: h.reference});
+function groupGrades(grades){
+  const m = new Map();
+  for (const [name, grade] of grades) {
+    const x = grade.match(/^(.*?)\s*\b(Bukhari|Muslim)\b\s*(\(.*\))?$/i);
+    const key = x && x[1] ? x[1] : grade;
+    const v = m.get(key) || {names: [], notes: new Set()};
+    v.names.push(name);
+    if (x && x[1]) v.notes.add((/bukhari/i.test(x[2]) ? "বুখারী " : "মুসলিম ") + bn((x[3] || "").replace(/[()]/g, "")));
+    m.set(key, v);
+  }
+  return [...m];
+}
+function refCard(r){
+  if (!r) return "";
+  const row = (k, v) => `<div><span>${k}</span> ${v}</div>`;
+  return `<div class="ref"><a href="#/grades">মানের অর্থ কী?</a>${groupGrades(r.grades).map(([g, v]) => row("হাদিসের মান:", `<b>${esc(g)}</b><br><span>(${esc(v.names.join(", "))}${v.notes.size ? "; " + esc([...v.notes].join(", ")) : ""})</span>`)).join("")}${row("গ্রন্থ:", esc(r.book))}${r.chapter ? row("অধ্যায়:", esc(r.chapter)) : ""}${r.ref && r.ref.book ? row("রেফারেন্স:", `অধ্যায় ${bn(r.ref.book)}, হাদিস ${bn(r.ref.hadith)}`) : ""}</div>`;
+}
+const gradeText = h => (h.grades || []).filter(g => g && g.grade).slice(0, 2).map(g => GRADE[String(g.grade).toLowerCase().trim()] || g.grade).join(", ");
+
+async function fillExtra(ed, sec, list, cls){
+  if (!ed) { app.querySelectorAll("." + cls).forEach(e => e.remove()); return; }
+  try {
+    const map = new Map();
+    if (sec !== "all") {
+      const d = await get(`/editions/${ed}/sections/${sec}.json`);
+      (d.hadiths || []).forEach(h => map.set(h.hadithnumber, h.text));
+    } else {
+      await Promise.all(list.map(async h => { const d = await get(`/editions/${ed}/${h.hadithnumber}.json`); map.set(h.hadithnumber, d.hadiths?.[0]?.text); }));
+    }
+    app.querySelectorAll("." + cls).forEach(e => { const t = map.get(Number(e.dataset.n)); if (t) e.textContent = t; else e.remove(); });
+  } catch(e){ app.querySelectorAll("." + cls).forEach(el => { el.textContent = "লোড করা যায়নি"; el.className += " sub"; }); }
+}
+
+async function hadithView(key, sec, page){
+  setHeader("হাদিস", `#/${key}`); loading();
+  let book, data;
+  try { book = await findBook(key); data = await loadBook(book); } catch(e){ return fail(() => hadithView(key, sec, page), e); }
+  const s = data.secs.find(x => String(x.k) === sec);
+  if (!s) { location.replace(`#/${key}`); return; }
+  const pages = Math.max(1, Math.ceil(s.list.length / PAGE));
+  page = Math.min(Math.max(1, page || 1), pages);
+  const list = s.list.slice((page - 1) * PAGE, page * PAGE);
+  setHeader(s.bnName || (NAMES[key] || [data.name])[0], data.secs.length === 1 ? "#/" : `#/${key}`);
+  const langBtn = (k, t) => `<button data-l="${k}" aria-pressed="${langs[k]}">${t}</button>`;
+  const go = p => `#/${key}/${sec}/${p}`;
+  const nav = `<div class="pager"><button data-go="${page > 1 ? go(page - 1) : ""}" ${page > 1 ? "" : "disabled"}>← আগের</button><span class="sub">পৃষ্ঠা ${bn(page)} / ${bn(pages)}</span><button data-go="${page < pages ? go(page + 1) : ""}" ${page < pages ? "" : "disabled"}>পরের →</button></div>`;
+  app.innerHTML = `${sizers()}<div class="langs">${langBtn("ar","আরবি")}${langBtn("bn","বাংলা")}${langBtn("en","English")}</div>
+    <div class="track">${list.map(h => `<article>
+      <div class="meta"><span>হাদিস ${bn(h.hadithnumber)}</span><span>${esc(gradeText(h))}</span></div>
+      <p class="ar x-ar" data-k="ar" data-n="${h.hadithnumber}">লোড হচ্ছে…</p>
+      <p class="bn" data-k="bn">${esc(h.text)}</p>
+      <p class="en x-en" data-k="en" data-n="${h.hadithnumber}">লোড হচ্ছে…</p>
+      ${refCard(refInfo(h, (NAMES[key] || [data.name])[0], s.bnName))}
+      <button data-copy="${h.hadithnumber}" class="cp" aria-label="কপি করুন" title="কপি করুন">${COPY}</button> <button data-save="${h.hadithnumber}" class="cp" aria-label="প্রিয়তে রাখুন" aria-pressed="false">${heart(loadSaved().some(x => x.id === key + ":" + h.hadithnumber))}</button></article>`).join("")}</div>${nav}`;
+  const apply = () => app.querySelectorAll("[data-k]").forEach(el => el.hidden = !langs[el.dataset.k]);
+  apply();
+  bindSize();
+  const track = app.querySelector(".track");
+  onresize = () => { if (!track.isConnected) return; const below = track.nextElementSibling.offsetHeight + 56; track.style.height = Math.max(260, innerHeight - track.getBoundingClientRect().top - scrollY - below) + "px"; };
+  onresize();
+  fillExtra(book.ar, sec, list, "x-ar"); fillExtra(book.en, sec, list, "x-en");
+  app.querySelectorAll("[data-l]").forEach(b => b.onclick = () => {
+    langs[b.dataset.l] = !langs[b.dataset.l]; b.setAttribute("aria-pressed", langs[b.dataset.l]);
+    try { localStorage.setItem("hadith-langs", JSON.stringify(langs)); } catch(e){}
+    apply();
+  });
+  app.querySelectorAll("[data-go]").forEach(b => b.onclick = () => { if (b.dataset.go) { location.hash = b.dataset.go; window.scrollTo(0, 0); } });
+  app.querySelectorAll("[data-save]").forEach(b => b.onclick = () => {
+    const art = b.closest("article"), num = b.dataset.save, id = key + ":" + num;
+    let items = loadSaved();
+    const on = !items.some(x => x.id === id);
+    if (on) {
+      const text = k => art.querySelector(`[data-k=${k}]`)?.textContent || "";
+      if ([text("ar"), text("en")].includes("লোড হচ্ছে…")) { b.textContent = "লোড শেষ হলে আবার চাপুন"; return; }
+      const ok = t => t === "লোড করা যায়নি" ? "" : t;
+      items.unshift({id, num: Number(num), book: (NAMES[key] || [data.name])[0], ar: ok(text("ar")), bn: text("bn"), en: ok(text("en")), info: refInfo(list.find(h => String(h.hadithnumber) === num), (NAMES[key] || [data.name])[0], s.bnName)});
+    } else items = items.filter(x => x.id !== id);
+    if (!storeSaved(items)) { b.textContent = "সেভ করা যায়নি"; return; }
+    b.innerHTML = heart(on);
+  });
+  app.querySelectorAll("[data-copy]").forEach(b => b.onclick = async () => {
+    const art = b.closest("article"), get1 = k => art.querySelector(`[data-k=${k}]`)?.textContent || "";
+    const parts = ["ar", "bn", "en"].filter(k => langs[k]).map(get1).filter(t => t && t !== "লোড হচ্ছে…" && t !== "লোড করা যায়নি");
+    if (!parts.length) parts.push(get1("bn"));
+    const text = parts.join("\n\n") + `\n\n— ${(NAMES[key] || [data.name])[0]}, হাদিস ${bn(b.dataset.copy)}`;
+    if (await copyText(text)) { b.innerHTML = DONE; setTimeout(() => b.innerHTML = COPY, 1500); }
+    else showSheet(text);
+  });
+}
+
+function loadSaved(){ try { return JSON.parse(localStorage.getItem("hadith-saved")) || []; } catch(e){ return []; } }
+function storeSaved(items){ try { localStorage.setItem("hadith-saved", JSON.stringify(items)); return true; } catch(e){ return false; } }
+function savedView(){
+  setHeader("প্রিয় হাদিস", "#/");
+  const items = loadSaved();
+  if (!items.length) { app.innerHTML = '<div class="state">এখনো কোনো হাদিস সেভ করা হয়নি। হাদিসের নিচে হার্ট আইকন চাপুন।</div>'; return; }
+  app.innerHTML = sizers() + items.map((x, i) => `<article><div class="meta"><span>হাদিস ${bn(x.num)}</span><span>${esc(x.book)}</span></div>
+    ${x.ar ? `<p class="ar">${esc(x.ar)}</p>` : ""}<p class="bn">${esc(x.bn)}</p>${x.en ? `<p class="en">${esc(x.en)}</p>` : ""}${refCard(x.info)}
+    <button data-c="${i}" class="cp" aria-label="কপি করুন" title="কপি করুন">${COPY}</button> <button data-rm="${i}">মুছে ফেলুন</button></article>`).join("");
+  bindSize();
+  app.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { storeSaved(items.filter((_, i) => i !== Number(b.dataset.rm))); savedView(); });
+  app.querySelectorAll("[data-c]").forEach(b => b.onclick = async () => {
+    const x = items[b.dataset.c], text = [x.ar, x.bn, x.en].filter(Boolean).join("\n\n") + `\n\n— ${x.book}, হাদিস ${bn(x.num)}`;
+    if (await copyText(text)) { b.innerHTML = DONE; setTimeout(() => b.innerHTML = COPY, 1500); } else showSheet(text);
+  });
+}
+
+function gradesView(){
+  setHeader("হাদিসের মান ও আমল", "#/"); backBtn.onclick = () => history.length > 1 ? history.back() : (location.hash = "#/");
+  const card = (t, d) => `<article><div class="meta"><span>${t}</span></div><p class="bn">${d}</p></article>`;
+  app.innerHTML = [
+    card("সহীহ: আমলযোগ্য", "বর্ণনাসূত্র অবিচ্ছিন্ন, বর্ণনাকারীরা ন্যায়পরায়ণ ও নিখুঁত স্মৃতির, এবং হাদিসে কোনো ব্যতিক্রম বা গোপন ত্রুটি নেই। আকীদা ও বিধানে দলিল হিসেবে গ্রহণযোগ্য।"),
+    card("হাসান: আমলযোগ্য", "সহীহ হাদিসের মতোই, তবে কোনো বর্ণনাকারীর স্মৃতিশক্তি কিছুটা কম। এটিও দলিল হিসেবে গ্রহণযোগ্য।"),
+    card("যঈফ: সতর্কতা দরকার", "সহীহ বা হাসানের শর্ত পূরণ হয়নি। এর ভিত্তিতে বিধান বা আকীদা সাব্যস্ত হয় না। ফযীলতের আমলে ব্যবহার নিয়ে আলিমদের মতভেদ আছে। যাঁরা অনুমতি দেন তাঁদের শর্ত: দুর্বলতা গুরুতর হবে না, আমলটির মূল অন্য দলিলে প্রমাণিত থাকবে, এবং একে নিশ্চিতভাবে নবী (সা.)-এর কথা মনে করা যাবে না।"),
+    card("মাওযূ (জাল): আমল করা যাবে না", "নবী (সা.)-এর নামে বানানো কথা। জাল বলে উল্লেখ না করে এটি প্রচার করাও নিষেধ।"),
+    card("অন্যান্য শব্দ", "লিগাইরিহী: অন্য বর্ণনার সমর্থনে সহীহ বা হাসান।\nসনদ সহীহ/হাসান: রায়টি বর্ণনাসূত্র সম্পর্কে।\nমুনকার ও শায: বেশি নির্ভরযোগ্য বর্ণনার বিপরীত, দুর্বল গণ্য।\nমাওকূফ: সাহাবীর কথা বা কাজ।\nমাকতূ: তাবেঈর কথা বা কাজ।\nমুরসাল: তাবেঈ সরাসরি নবী (সা.) থেকে বর্ণনা করেছেন।"),
+    card("একই হাদিসে ভিন্ন মান থাকলে", "হাদিসের মান যাচাই গবেষণানির্ভর, তাই মুহাদ্দিসদের মতভেদ হতে পারে।\n১. কার রায়ে দুর্বলতার কারণ স্পষ্টভাবে ব্যাখ্যা করা আছে তা দেখা হয়।\n২. রায়টি শুধু একটি সনদের ওপর, নাকি অন্য বর্ণনার সমর্থনসহ, তা খেয়াল করতে হয়।\n৩. অধিকাংশের মত ও বিশেষজ্ঞতার গভীরতা বিবেচনা করা হয়, তবে শুধু সংখ্যা গুনে সিদ্ধান্ত হয় না।\n৪. সাধারণ পাঠক নির্ভরযোগ্য আলিমের অনুসরণ করবেন। নিজের পছন্দমতো রায় বেছে নেওয়া ঠিক নয়।"),
+    card("মনে রাখুন", "সহীহ হাদিস থেকেও বিধান বুঝতে প্রসঙ্গ ও অন্য দলিল দেখতে হয়। আমলের বিষয়ে নির্ভরযোগ্য আলিমের পরামর্শ নিন।")
+  ].join("");
+}
+
+const SIZE = {as:[30,22,60], bs:[17,13,32]};
+const size = k => { try { return +localStorage.getItem("hadith-" + k) || SIZE[k][0]; } catch(e){ return SIZE[k][0]; } };
+const setSize = (k, v) => document.documentElement.style.setProperty("--" + k, v + "px");
+const sizer = (k, t) => `<label class="size"><span>${t}</span><input type="range" data-z="${k}" min="${SIZE[k][1]}" max="${SIZE[k][2]}" value="${size(k)}"></label>`;
+const sizers = () => sizer("as", "আরবি ফন্ট") + sizer("bs", "বাংলা ফন্ট");
+function bindSize(){ app.querySelectorAll("[data-z]").forEach(r => r.oninput = () => { setSize(r.dataset.z, r.value); try { localStorage.setItem("hadith-" + r.dataset.z, r.value); } catch(e){} }); }
+for (const k in SIZE) setSize(k, size(k));
+
+function route(){
+  const [key, sec, page] = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
+  window.scrollTo(0, 0);
+  if (!key) return booksView();
+  if (key === "saved") return savedView();
+  if (key === "grades") return gradesView();
+  if (sec == null) return sectionsView(key);
+  return hadithView(key, sec, Number(page) || 1);
+}
+addEventListener("hashchange", route);
+route();
+</script>
+</body>
+</html>
