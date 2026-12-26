@@ -412,6 +412,7 @@ class GuardService : AccessibilityService() {
     )
     private val adminWords = listOf("device admin", "device administrator", "ডিভাইস অ্যাডমিন")
     private var lastBlkAt = 0L
+    private var ownPressAt = 0L // লঞ্চারে শেষ কবে NafsGuard আইকন লং প্রেস হয়েছে
     private var lastBlkToast = 0L
     private fun isBlacklisted(pkg: String): Boolean =
         pkg != packageName && Prefs.loggedIn(this) && Prefs.blacklist(this).contains(pkg)
@@ -667,7 +668,18 @@ class GuardService : AccessibilityService() {
                 (adminActive() && adminWords.any { has(root, it) })
             if (!hit) return false
         }
-        if (p.contains("launcher") && !has(root, "uninstall") && !has(root, "আনইন্সটল") && !has(root, "আনইনস্টল")) return false
+        // হোম স্ক্রিনে NafsGuard আইকন থাকলেই পর্দা নয়: শুধু NafsGuard লং প্রেস বা আমাদের আনইনস্টল ডায়ালগে
+        if (p.contains("launcher")) {
+            val words = listOf("uninstall", "আনইনস্টল", "আনইন্সটল")
+            if (words.none { has(root, it) }) return false
+            val ourPress = System.currentTimeMillis() - ownPressAt < 10000
+            val ourDialog = root.findAccessibilityNodeInfosByText("NafsGuard").any { n ->
+                val t = n.text?.toString()?.lowercase() ?: ""
+                words.any { t.contains(it) }
+            }
+            if (!ourPress && !ourDialog) return false
+            ownPressAt = 0L
+        }
         Diag.lastBlock = "protect:" + pkg.substringAfterLast('.') + "/" + lastWinClass.substringAfterLast('.'); Diag.lastBlockAt = System.currentTimeMillis()
         block()
         return true
@@ -685,6 +697,9 @@ class GuardService : AccessibilityService() {
     override fun onAccessibilityEvent(e: AccessibilityEvent) {
         if (!Prefs.loggedIn(this)) return
         val pkg = e.packageName?.toString() ?: return
+        if (e.eventType == AccessibilityEvent.TYPE_VIEW_LONG_CLICKED && pkg.lowercase().contains("launcher")) {
+            ownPressAt = if (clickedOurName(e)) System.currentTimeMillis() else 0L
+        }
         if (e.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED && pkg != packageName) {
             try { if (isSearchClick(e.source)) searchGraceUntil = System.currentTimeMillis() + 10000 } catch (x: Throwable) {}
         }
